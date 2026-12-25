@@ -1,0 +1,376 @@
+package com.projek.bsoilapp.viewmodel;
+
+import android.app.Application;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.google.android.gms.tasks.Task;
+import com.projek.bsoilapp.R;
+import com.projek.bsoilapp.model.DashboardUiState;
+import com.projek.bsoilapp.model.DeviceSnapshot;
+import com.projek.bsoilapp.model.MonitoringSettings;
+import com.projek.bsoilapp.model.SensorData;
+import com.projek.bsoilapp.model.SensorSample;
+import com.projek.bsoilapp.model.SoilCondition;
+import com.projek.bsoilapp.repository.SoilRepository;
+import com.projek.bsoilapp.util.Event;
+import com.projek.bsoilapp.util.UiFormat;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Activity-scoped state holder shared by Dashboard and Kontrol.
+ *
+ * <p>A single repository instance is used so the five Firebase listeners are not
+ * duplicated when the user switches tabs. The view model keeps the last good
+ * snapshot and a small list of real in-session sensor readings for the chart.</p>
+ *
+ * <p>The app only writes under {@code pengaturan}. Actual pump state is always
+ * taken from {@code aktuator/pompa} through the repository listener.</p>
+ */
+public final class DashboardViewModel extends AndroidViewModel {
+
+    private static final long LOAD_TIMEOUT_MS = 12_000L;
+    private static final long CLOCK_TICK_MS = 5_000L;
+    private static final int MAX_SAMPLES = 40;
+
+    private final MutableLiveData<DashboardUiState> uiState = new MutableLiveData<>();
+    private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final List<SensorSample> samples = new ArrayList<>(MAX_SAMPLES);
+
+    private final Runnable loadTimeout = this::handleLoadTimeout;
+    private final Runnable clockTick = this::handleClockTick;
+
+    private SoilRepository repository;
+    private DeviceSnapshot latestSnapshot = DeviceSnapshot.empty();
+
+    private Boolean relayAktif;
+    private String modeOperasi;
+    private Boolean pompaManual;
+    private String pendingMode;
+
+    private boolean relayWriteInFlight;
+    private boolean modeWriteInFlight;
+    private boolean manualWriteInFlight;
+
+    private boolean loading = true;
+    private boolean connectionKnown;
+    private boolean firebaseConnected;
+    private boolean hasReceivedData;
+    private String errorMessage;
+
+    public DashboardViewModel(@NonNull Application application) {
+        super(application);
+        emit();
+        startListening();
+    }
+
+    public LiveData<DashboardUiState> getUiState() {
+        return uiState;
+    }
+
+    public LiveData<Event<String>> getMessages() {
+        return messages;
+    }
+
+    public void retry() {
+        loading = true;
+        errorMessage = null;
+        emit();
+        startListening();
+    }
+
+    /**
+     * Writes the automatic permission flag to pengaturan/relay_aktif. Only
+     * accepted in automatic mode; the pump node is never touched by the app.
+     *
+     * <p>Display mapping: switch ON (right) = Firebase false, switch OFF (left)
+     * = Firebase true. The raw Firebase value is inverted on read and write so
+     * the switch position matches the displayed status.</p>
+     */
+    public void setRelayActive(boolean active) {
+        boolean rawValue = !active;
+        if (isControlBusy()
+                || !MonitoringSettings.MODE_OTOMATIS.equals(modeOperasi)
+                || (relayAktif != null && relayAktif == rawValue)) {
+            emit();
+            return;
+        }
+
+        if (repository == null) {
+            messages.setValue(new Event<>(
+                    getApplication().getString(R.string.control_save_error)));
+            emit();
+            return;
+        }
+
+        Boolean previous = relayAktif;
+        relayAktif = rawValue;
+        relayWriteInFlight = true;
+        emit();
+
+        repository.setRelayActive(rawValue).addOnCompleteListener(task -> {
+            relayWriteInFlight = false;
+            if (task.isSuccessful()) {
+                messages.setValue(new Event<>(getApplication().getString(
+                        active ? R.string.control_saved_on : R.string.control_saved_off)));
+            } else {
+                relayAktif = previous;
+                messages.setValue(new Event<>(
+                        getApplication().getString(R.string.control_save_error)));
+            }
+            emit();
+        });
+    }
+
+    /**
+     * Switches between automatic and manual mode. The repository writes only
+     * pengaturan/mode_operasi. The manual command and pump ON/OFF state are
+     * not changed by mode selection.
+     */
+    public void setModeOperasi(@NonNull String requestedMode) {
+        String normalized = MonitoringSettings.normalizeMode(requestedMode);
+        if (normalized == null) {
+            emit();
+            return;
+        }
+        if (isControlBusy() || modeOperasi == null || normalized.equals(modeOperasi)) {
+            emit();
+            return;
+        }
+
+        if (repository == null) {
+            messages.setValue(new Event<>(
+                    getApplication().getString(R.string.mode_save_error)));
+            emit();
+            return;
+        }
+
+        pendingMode = normalized;
+        modeWriteInFlight = true;
+        emit();
+
+        repository.setModeOperasi(normalized).addOnCompleteListener(task -> {
+            String completedMode = pendingMode == null ? normalized : pendingMode;
+            pendingMode = null;
+            modeWriteInFlight = false;
+            if (task.isSuccessful()) {
+                modeOperasi = completedMode;
+                messages.setValue(new Event<>(getApplication().getString(
+                        MonitoringSettings.MODE_MANUAL.equals(completedMode)
+                                ? R.string.mode_saved_manual : R.string.mode_saved_otomatis)));
+            } else {
+                messages.setValue(new Event<>(
+                        getApplication().getString(R.string.mode_save_error)));
+            }
+            emit();
+        });
+    }
+
+    /**
+     * Sends the manual pump command to pengaturan/pompa_manual. Rejected unless
+     * the confirmed mode is manual and the soil is not flooding. Actual pump
+     * state is not changed here; it still comes from aktuator/pompa.
+     *
+     * <p>The Boolean is written exactly as received: switch ON writes true and
+     * switch OFF writes false. No inversion is applied.</p>
+     */
+    public void setPompaManual(boolean perintahPompa) {
+        if (isControlBusy()) {
+            emit();
+            return;
+        }
+        if (!MonitoringSettings.MODE_MANUAL.equals(modeOperasi)) {
+            messages.setValue(new Event<>(
+                    getApplication().getString(R.string.manual_blocked_mode)));
+            emit();
+            return;
+        }
+        if (isFlooding()) {
+            messages.setValue(new Event<>(
+                    getApplication().getString(R.string.manual_blocked_flood)));
+            emit();
+            return;
+        }
+        if (pompaManual == null) {
+            messages.setValue(new Event<>(
+                    getApplication().getString(R.string.manual_waiting_settings)));
+            emit();
+            return;
+        }
+        if (pompaManual == perintahPompa) {
+            emit();
+            return;
+        }
+        if (repository == null) {
+            messages.setValue(new Event<>(
+                    getApplication().getString(R.string.manual_save_error)));
+            emit();
+            return;
+        }
+
+        Boolean previous = pompaManual;
+        pompaManual = perintahPompa;
+        manualWriteInFlight = true;
+        emit();
+
+        repository.setPompaManual(perintahPompa).addOnCompleteListener(task -> {
+            manualWriteInFlight = false;
+            if (task.isSuccessful()) {
+                // Prefer the latest listener value in case the ESP8266 already
+                // cancelled the command (for example because of flood).
+                MonitoringSettings settings = latestSnapshot.getSettings();
+                pompaManual = settings.isPompaManualKnown()
+                        ? settings.isPompaManual() : perintahPompa;
+                messages.setValue(new Event<>(getApplication().getString(
+                        perintahPompa ? R.string.manual_command_on_sent
+                                : R.string.manual_command_off_sent)));
+            } else {
+                pompaManual = previous;
+                messages.setValue(new Event<>(
+                        getApplication().getString(R.string.manual_save_error)));
+            }
+            emit();
+        });
+    }
+
+    private boolean isControlBusy() {
+        return relayWriteInFlight || modeWriteInFlight || manualWriteInFlight;
+    }
+
+    private boolean isFlooding() {
+        return UiFormat.resolveCondition(latestSnapshot) == SoilCondition.BANJIR;
+    }
+
+    private void handleLoadTimeout() {
+        if (!hasReceivedData && errorMessage == null) {
+            loading = false;
+            errorMessage = getApplication().getString(R.string.firebase_timeout_error);
+            emit();
+        }
+    }
+
+    private void handleClockTick() {
+        emit();
+        mainHandler.postDelayed(clockTick, CLOCK_TICK_MS);
+    }
+
+    private void startListening() {
+        mainHandler.removeCallbacks(loadTimeout);
+        try {
+            if (repository == null) {
+                repository = new SoilRepository(getApplication());
+            }
+            repository.start(new SoilRepository.Listener() {
+                @Override
+                public void onDeviceSnapshot(@NonNull DeviceSnapshot snapshot) {
+                    handleSnapshot(snapshot);
+                }
+
+                @Override
+                public void onConnectionChanged(boolean connected) {
+                    connectionKnown = true;
+                    firebaseConnected = connected;
+                    emit();
+                }
+
+                @Override
+                public void onError(@NonNull String message) {
+                    mainHandler.removeCallbacks(loadTimeout);
+                    loading = false;
+                    errorMessage = message;
+                    emit();
+                }
+            });
+            mainHandler.postDelayed(loadTimeout, LOAD_TIMEOUT_MS);
+            mainHandler.removeCallbacks(clockTick);
+            mainHandler.postDelayed(clockTick, CLOCK_TICK_MS);
+        } catch (RuntimeException exception) {
+            mainHandler.removeCallbacks(loadTimeout);
+            repository = null;
+            loading = false;
+            errorMessage = getApplication().getString(R.string.firebase_init_error);
+            emit();
+        }
+    }
+
+    private void handleSnapshot(DeviceSnapshot snapshot) {
+        mainHandler.removeCallbacks(loadTimeout);
+        hasReceivedData = true;
+        loading = false;
+
+        // Keep the last good snapshot when a transient empty read arrives.
+        if (snapshot != null && (snapshot.isDevicePresent() || !latestSnapshot.isDevicePresent())) {
+            latestSnapshot = snapshot;
+        }
+
+        errorMessage = null;
+
+        MonitoringSettings settings = latestSnapshot.getSettings();
+        if (!relayWriteInFlight && settings.isRelayKnown()) {
+            relayAktif = settings.isRelayAktif();
+        }
+        if (!modeWriteInFlight && settings.isModeKnown()) {
+            modeOperasi = settings.getModeOperasi();
+        }
+        if (!manualWriteInFlight && settings.isPompaManualKnown()) {
+            pompaManual = settings.isPompaManual();
+        }
+
+        if (latestSnapshot.hasValidReading()) {
+            addSample(latestSnapshot.getSensor());
+        }
+
+        emit();
+    }
+
+    private void addSample(SensorData sensor) {
+        int value = sensor.getValue();
+        if (!samples.isEmpty()
+                && samples.get(samples.size() - 1).getValue() == value) {
+            return;
+        }
+        samples.add(new SensorSample(value, System.currentTimeMillis()));
+        while (samples.size() > MAX_SAMPLES) {
+            samples.remove(0);
+        }
+    }
+
+    private void emit() {
+        uiState.setValue(new DashboardUiState(
+                loading,
+                connectionKnown,
+                firebaseConnected,
+                relayWriteInFlight,
+                modeWriteInFlight,
+                manualWriteInFlight,
+                relayAktif != null,
+                Boolean.TRUE.equals(relayAktif),
+                modeOperasi,
+                pompaManual != null,
+                Boolean.TRUE.equals(pompaManual),
+                hasReceivedData,
+                errorMessage,
+                latestSnapshot,
+                samples,
+                System.currentTimeMillis()));
+    }
+
+    @Override
+    protected void onCleared() {
+        mainHandler.removeCallbacks(loadTimeout);
+        mainHandler.removeCallbacks(clockTick);
+        if (repository != null) {
+            repository.stop();
+            repository = null;
+        }
+        super.onCleared();
+    }
+}

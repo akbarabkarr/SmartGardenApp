@@ -1,0 +1,71 @@
+plugins {
+    alias(libs.plugins.android.application)
+    id("com.google.gms.google-services")
+}
+
+android {
+    namespace 'com.projek.bsoilapp'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.projek.bsoilapp"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        /*
+         * Firebase Realtime Database configuration.
+         *
+         * The database URL and project id are public identifiers. The API key below is
+         * only used to bootstrap FirebaseApp because this project intentionally does not
+         * require google-services.json. It is NOT a database secret. If you connect the
+         * app to your own Firebase project, replace it with the Web API key from the
+         * Firebase console (Project settings > General > Web API Key).
+         */
+        buildConfigField "String", "FIREBASE_DATABASE_URL",
+                "\"https://projectiotbr-default-rtdb.asia-southeast1.firebasedatabase.app\""
+        buildConfigField "String", "FIREBASE_PROJECT_ID", "\"projectiotbr\""
+        buildConfigField "String", "FIREBASE_API_KEY",
+                "\"AIzaSyBSoilMonitorPublicDemoKey000000000\""
+
+        // A device is offline when status/pembaruan_terakhir is older than this.
+        // Change this value to tune the data expiry without touching the UI code.
+        buildConfigField "long", "DATA_STALE_AFTER_SECONDS", "15L"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        buildConfig true
+    }
+}
+
+dependencies {
+
+    implementation libs.appcompat
+    implementation libs.material
+    implementation libs.activity
+    implementation libs.constraintlayout
+    implementation libs.recyclerview
+    implementation libs.fragment
+    implementation libs.lifecycle.viewmodel
+    implementation libs.lifecycle.livedata
+
+    implementation platform(libs.firebase.bom)
+    implementation libs.firebase.database
+
+    testImplementation libs.junit
+    androidTestImplementation libs.ext.junit
+    androidTestImplementation libs.espresso.core
+}

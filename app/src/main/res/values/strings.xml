@@ -1,0 +1,203 @@
+<resources>
+    <string name="app_name">Smart Soil Monitoring</string>
+
+    <!-- Navigation and header -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_control">Kontrol</string>
+    <string name="header_tagline">Monitoring tanah &amp; sistem otomatis</string>
+    <string name="header_dashboard">Dashboard</string>
+    <string name="header_control">Kontrol</string>
+    <string name="header_device">Device 001</string>
+    <string name="header_device_stale">Device 001 · data terakhir</string>
+    <string name="header_device_no_update">Device 001 · Belum ada data</string>
+    <string name="header_device_update">Device 001 · %1$s</string>
+    <string name="header_update_prefix">Diperbarui %1$s</string>
+    <string name="header_never">Belum pernah diperbarui</string>
+    <string name="header_refresh">Muat ulang data</string>
+    <string name="header_status_connecting">Menghubungkan…</string>
+    <string name="header_status_online">Online</string>
+    <string name="header_status_offline">Offline</string>
+    <string name="header_status_waiting">Menunggu data</string>
+    <string name="header_status_firebase_offline">Firebase terputus</string>
+
+    <!-- Sensor card -->
+    <string name="section_soil_moisture">KELEMBAPAN TANAH</string>
+    <string name="live_label">ONLINE</string>
+    <string name="live_waiting">MENUNGGU</string>
+    <string name="offline_label">OFFLINE</string>
+    <string name="stale_label">DATA TERAKHIR</string>
+    <string name="raw_adc_hint">Nilai ADC mentah · skala 0–1023</string>
+    <string name="raw_adc_hint_stale">Data terakhir · perangkat tidak mengirim pembaruan baru</string>
+    <string name="condition_dry_title">Tanah Kering</string>
+    <string name="condition_dry_label">Kering</string>
+    <string name="condition_dry_subtitle">Nilai sensor berada pada atau di bawah batas kering.</string>
+    <string name="condition_dry_badge">Perlu perhatian</string>
+    <string name="condition_wet_title">Tanah Basah</string>
+    <string name="condition_wet_label">Basah</string>
+    <string name="condition_wet_subtitle">Nilai sensor berada di antara batas kering dan batas banjir.</string>
+    <string name="condition_wet_badge">Dalam rentang</string>
+    <string name="condition_flood_title">Tanah Banjir</string>
+    <string name="condition_flood_label">Banjir</string>
+    <string name="condition_flood_subtitle">Nilai sensor mencapai atau melewati batas banjir. Pompa harus OFF.</string>
+    <string name="condition_flood_badge">Peringatan</string>
+    <string name="condition_unknown_title">Kondisi belum diketahui</string>
+    <string name="condition_unknown_label">Tidak diketahui</string>
+    <string name="condition_unknown_subtitle">Menunggu data sensor yang valid dari perangkat.</string>
+    <string name="condition_unknown_badge">Menunggu data</string>
+    <string name="condition_range">%1$d–%2$d</string>
+    <string name="condition_range_dry_default">0–50</string>
+    <string name="condition_range_wet_default">51–799</string>
+    <string name="condition_range_flood_default">800–1023</string>
+    <string name="condition_state_active">AKTIF</string>
+    <string name="condition_state_idle">—</string>
+    <string name="gauge_waiting">Menunggu data</string>
+    <string name="gauge_no_reading">—</string>
+    <string name="gauge_adc_label">ADC</string>
+    <string name="gauge_content_description">Nilai sensor ADC %1$d, kondisi %2$s</string>
+    <string name="gauge_content_description_empty">Nilai sensor belum tersedia</string>
+
+    <!-- Chart -->
+    <string name="section_chart">Grafik Sensor</string>
+    <string name="chart_subtitle">Pembacaan yang diterima selama aplikasi terbuka</string>
+    <string name="chart_chip">SESI INI</string>
+    <string name="chart_empty">Belum ada data grafik</string>
+    <string name="chart_hint_empty">Belum ada pembacaan sensor untuk digrafikkan.</string>
+    <string name="chart_hint_single">1 pembacaan diterima. Grafik terbentuk saat data baru masuk.</string>
+    <string name="chart_hint_multi">%1$d pembacaan sesi ini. Firebase hanya menyimpan nilai terbaru, jadi tidak ada grafik historis.</string>
+    <string name="chart_legend_dry">Batas kering</string>
+    <string name="chart_legend_flood">Batas banjir</string>
+    <string name="chart_legend_dry_value">Batas kering %1$d</string>
+    <string name="chart_legend_flood_value">Batas banjir %1$d</string>
+    <string name="chart_last_value">Terakhir %1$d</string>
+    <string name="chart_threshold_dry">Kering %1$d</string>
+    <string name="chart_threshold_flood">Banjir %1$d</string>
+    <string name="chart_content_empty">Grafik sensor belum memiliki data</string>
+    <string name="chart_content_description">Grafik %1$d pembacaan, nilai terakhir %2$d</string>
+
+    <!-- Pump card -->
+    <string name="section_pump">Pompa</string>
+    <string name="pump_subtitle">Status dari aktuator/pompa</string>
+    <string name="pump_on">ON</string>
+    <string name="pump_off">OFF</string>
+    <string name="pump_unknown">—</string>
+    <string name="pump_title_on">Pompa sedang ON</string>
+    <string name="pump_title_off">Pompa sedang OFF</string>
+    <string name="pump_title_unknown">Status pompa belum tersedia</string>
+    <string name="pump_note_on">Pompa berjalan berdasarkan logika otomatis ESP8266.</string>
+    <string name="pump_note_off">Pompa berhenti berdasarkan logika otomatis ESP8266.</string>
+    <string name="pump_note_unknown">Menunggu nilai aktuator/pompa dari Firebase.</string>
+
+    <!-- Automatic system card -->
+    <string name="section_auto">Sistem Otomatis</string>
+    <string name="auto_subtitle">Izin menjalankan logika penyiraman otomatis</string>
+    <string name="auto_active">Aktif</string>
+    <string name="auto_inactive">Nonaktif</string>
+    <string name="auto_unknown">Belum diketahui</string>
+    <string name="auto_note_active">ESP8266 diizinkan menjalankan penyiraman otomatis.</string>
+    <string name="auto_note_inactive">ESP8266 tidak menjalankan penyiraman otomatis.</string>
+    <string name="auto_note_unknown">Menunggu nilai pengaturan/relay_aktif.</string>
+
+    <!-- LED indicator -->
+    <string name="section_led">Indikator LED</string>
+    <string name="led_dry_title">LED Kering</string>
+    <string name="led_wet_title">LED Basah</string>
+    <string name="led_dry_subtitle">Indikator tanah kering</string>
+    <string name="led_wet_subtitle">Indikator tanah basah</string>
+    <string name="led_wet_flood_note">Saat kondisi Banjir, LED Basah berkedip secara fisik pada perangkat. Aplikasi tidak menampilkan fase kedipan.</string>
+
+    <!-- Last activity -->
+    <string name="section_activity">Aktivitas Terakhir</string>
+    <string name="activity_subtitle">Data terakhir yang tersimpan di Firebase</string>
+    <string name="activity_note_offline">Menampilkan data terakhir yang diterima dari perangkat.</string>
+    <string name="activity_note_live">Data terakhir dari perangkat, diperbarui langsung dari Firebase.</string>
+    <string name="activity_note_empty">Belum ada data dari perangkat.</string>
+    <string name="activity_sensor">Nilai sensor terakhir</string>
+    <string name="activity_condition">Kondisi tanah terakhir</string>
+    <string name="activity_pump">Kondisi pompa terakhir</string>
+    <string name="activity_led_dry">Kondisi LED kering terakhir</string>
+    <string name="activity_led_basah">Kondisi LED basah terakhir</string>
+    <string name="activity_auto">Sistem otomatis terakhir</string>
+    <string name="activity_update">Waktu pembaruan terakhir</string>
+    <string name="activity_value_unavailable">Belum tersedia</string>
+
+    <!-- Control screen -->
+    <string name="control_subtitle">Kontrol sistem penyiraman otomatis</string>
+    <string name="section_auto_control">Sistem Otomatis</string>
+    <string name="control_auto_desc">Saat ON, ESP8266 diizinkan menjalankan penyiraman otomatis. Ini bukan tombol manual untuk pompa.</string>
+    <string name="control_saving">Menyimpan pengaturan…</string>
+    <string name="control_path">Ditulis ke pengaturan/relay_aktif</string>
+    <string name="control_saved_on">Sistem otomatis diaktifkan.</string>
+    <string name="control_saved_off">Sistem otomatis dinonaktifkan.</string>
+    <string name="control_save_error">Gagal mengubah sistem otomatis. Periksa koneksi dan aturan database.</string>
+    <string name="control_waiting">Menunggu data pengaturan dari Firebase.</string>
+    <string name="section_threshold">Ambang Sensor</string>
+    <string name="threshold_subtitle">Batas dari perangkat</string>
+    <string name="threshold_dry">Batas kering</string>
+    <string name="threshold_flood">Batas banjir</string>
+    <string name="threshold_unit">ADC</string>
+    <string name="threshold_info">Ambang hanya ditampilkan sebagai informasi. Perubahan dilakukan pada perangkat ESP8266.</string>
+    <string name="threshold_default_note">Sebagian ambang belum tersedia; nilai bawaan ditampilkan.</string>
+    <string name="section_pump_control">Status Pompa</string>
+    <string name="control_pump_note">Status pompa berasal dari aktuator/pompa. Perintah manual hanya dikirim saat mode Manual.</string>
+
+    <!-- Operation mode -->
+    <string name="section_operation_mode">Mode Operasi</string>
+    <string name="mode_subtitle">Pilih cara pompa dikendalikan.</string>
+    <string name="mode_otomatis_label">OTOMATIS</string>
+    <string name="mode_manual_label">MANUAL</string>
+    <string name="mode_status_otomatis">Mode aktif: Otomatis</string>
+    <string name="mode_status_manual">Mode aktif: Manual</string>
+    <string name="mode_status_waiting">Menunggu data mode operasi dari Firebase.</string>
+    <string name="mode_saving">Menyimpan mode operasi…</string>
+    <string name="mode_saved_otomatis">Mode operasi diubah ke Otomatis.</string>
+    <string name="mode_saved_manual">Mode operasi diubah ke Manual.</string>
+    <string name="mode_save_error">Gagal mengubah mode operasi. Periksa koneksi dan aturan database.</string>
+
+    <!-- Manual pump control -->
+    <string name="section_manual_control">Kontrol Pompa Manual</string>
+    <string name="manual_subtitle">Kendali langsung pompa dari aplikasi</string>
+    <string name="manual_switch_description">Switch perintah pompa manual</string>
+    <string name="manual_status_unknown">Status Pompa: —</string>
+    <string name="manual_status_on">Status Pompa: ON</string>
+    <string name="manual_status_off">Status Pompa: OFF</string>
+    <string name="manual_hint">Switch mengirim perintah ke pengaturan/pompa_manual. Status pompa aktual dibaca dari aktuator/pompa.</string>
+    <string name="manual_pending_note">Perintah manual tersimpan. Menunggu perangkat memperbarui status pompa aktual.</string>
+    <string name="manual_command_on_sent">Perintah pompa manual ON dikirim ke perangkat.</string>
+    <string name="manual_command_off_sent">Perintah pompa manual OFF dikirim ke perangkat.</string>
+    <string name="manual_save_error">Gagal mengirim perintah pompa manual. Switch dikembalikan ke perintah terakhir.</string>
+    <string name="manual_blocked_flood">Pompa dikunci karena kondisi tanah banjir. Perintah manual tidak dikirim.</string>
+    <string name="manual_blocked_mode">Perintah manual hanya dapat dikirim saat mode Manual.</string>
+    <string name="manual_waiting_settings">Menunggu data pengaturan pompa dari Firebase.</string>
+    <string name="flood_lock_title">Pompa dikunci karena kondisi tanah banjir</string>
+    <string name="flood_lock_subtitle">Kontrol manual dinonaktifkan sementara. Pompa wajib OFF dan ESP8266 membatalkan perintah manual.</string>
+
+    <!-- States -->
+    <string name="loading_message">Menghubungkan ke Firebase…</string>
+    <string name="offline_banner">Koneksi aplikasi ke Firebase terputus. Menampilkan data terakhir yang sudah diterima.</string>
+    <string name="device_offline_banner">Perangkat Offline. Timestamp pembaruan sudah melewati batas aktif; data terakhir tetap ditampilkan.</string>
+    <string name="device_never_banner">Belum ada data dari perangkat.</string>
+    <string name="error_title">Data belum dapat dimuat</string>
+    <string name="error_default">Periksa koneksi internet dan aturan Firebase Realtime Database.</string>
+    <string name="retry">Coba lagi</string>
+    <string name="firebase_init_error">Firebase gagal diinisialisasi. Periksa konfigurasi aplikasi.</string>
+    <string name="firebase_timeout_error">Tidak ada respons dari Firebase. Periksa koneksi internet lalu coba lagi.</string>
+    <string name="firebase_permission_error">Akses database ditolak. Periksa aturan Firebase Realtime Database.</string>
+    <string name="device_missing_error">Data device_001 belum tersedia di Firebase.</string>
+
+    <!-- Shared status and time -->
+    <string name="status_online">Online</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_unknown">Tidak diketahui</string>
+    <string name="status_on">ON</string>
+    <string name="status_off">OFF</string>
+    <string name="status_no_update">Belum ada data</string>
+    <string name="time_just_now">baru saja</string>
+    <string name="time_seconds_ago">%1$d detik lalu</string>
+    <string name="time_minutes_ago">%1$d menit lalu</string>
+    <string name="time_hours_ago">%1$d jam lalu</string>
+    <string name="time_days_ago">%1$d hari lalu</string>
+
+    <!-- Footer -->
+    <string name="footer_note">Nilai sensor adalah ADC mentah · bukan persentase kelembapan.</string>
+    <string name="footer_source">Smart Soil Monitoring · Firebase Realtime Database</string>
+</resources>
