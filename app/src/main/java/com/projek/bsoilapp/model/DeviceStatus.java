@@ -7,15 +7,16 @@ import java.util.Locale;
 /**
  * Device connectivity and last update metadata.
  *
- * <p>Online state is derived from the age of {@code status/pembaruan_terakhir}.
- * The {@code status/koneksi} string is treated as additional information and can
- * only mark the device as offline, never keep it online after the timestamp expires.</p>
+ * <p>The ESP8266 is online only when {@code status/koneksi} is not offline
+ * and {@code status/pembaruan_terakhir} is still fresh. If the ESP loses power
+ * its timestamp stops updating, so the device becomes offline after the
+ * configured timeout.</p>
  */
 public final class DeviceStatus {
 
     /**
-     * Data older than this is considered stale. The value is configurable per build
-     * through {@code DATA_STALE_AFTER_SECONDS} in app/build.gradle.
+     * Data older than this is considered stale. Configurable through
+     * {@code DATA_STALE_AFTER_SECONDS} in app/build.gradle.
      */
     public static final long DEFAULT_STALE_AFTER_MS =
             BuildConfig.DATA_STALE_AFTER_SECONDS * 1000L;

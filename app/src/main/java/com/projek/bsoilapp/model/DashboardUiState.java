@@ -26,10 +26,6 @@ public final class DashboardUiState {
     private final List<SensorSample> samples;
     private final long nowMillis;
     private final List<ActivityItem> activities;
-    private final boolean emergencyStopSending;
-    private final boolean emergencyStopAwaitingConfirmation;
-    private final boolean emergencyStopConfirmed;
-    private final String emergencyStopError;
 
     public DashboardUiState(boolean loading,
                             boolean connectionKnown,
@@ -47,11 +43,7 @@ public final class DashboardUiState {
                             DeviceSnapshot snapshot,
                             List<SensorSample> samples,
                             long nowMillis,
-                            List<ActivityItem> activities,
-                            boolean emergencyStopSending,
-                            boolean emergencyStopAwaitingConfirmation,
-                            boolean emergencyStopConfirmed,
-                            String emergencyStopError) {
+                            List<ActivityItem> activities) {
         this.loading = loading;
         this.connectionKnown = connectionKnown;
         this.firebaseConnected = firebaseConnected;
@@ -73,10 +65,6 @@ public final class DashboardUiState {
         this.activities = activities == null
                 ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(activities));
-        this.emergencyStopSending = emergencyStopSending;
-        this.emergencyStopAwaitingConfirmation = emergencyStopAwaitingConfirmation;
-        this.emergencyStopConfirmed = emergencyStopConfirmed;
-        this.emergencyStopError = emergencyStopError;
     }
 
     public boolean isLoading() {
@@ -139,6 +127,9 @@ public final class DashboardUiState {
         return pompaManualKnown;
     }
 
+    /**
+     * @return logical manual pump command where true means ON (switch checked).
+     */
     public boolean isPompaManual() {
         return pompaManual;
     }
@@ -165,26 +156,6 @@ public final class DashboardUiState {
 
     public List<ActivityItem> getActivities() {
         return activities;
-    }
-
-    public boolean isEmergencyStopSending() {
-        return emergencyStopSending;
-    }
-
-    public boolean isEmergencyStopAwaitingConfirmation() {
-        return emergencyStopAwaitingConfirmation;
-    }
-
-    public boolean isEmergencyStopConfirmed() {
-        return emergencyStopConfirmed;
-    }
-
-    public String getEmergencyStopError() {
-        return emergencyStopError;
-    }
-
-    public boolean isEmergencyStopBusy() {
-        return emergencyStopSending || emergencyStopAwaitingConfirmation;
     }
 
     public DeviceStatus getStatus() {

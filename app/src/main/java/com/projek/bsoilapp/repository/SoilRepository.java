@@ -234,12 +234,25 @@ public final class SoilRepository {
     }
 
     /**
-     * Writes the manual pump command to pengaturan/pompa_manual. The actual
-     * relay state in aktuator/pompa is owned by the ESP8266 and is never
-     * written by the app.
+     * Writes the manual pump command to pengaturan/pompa_manual.
+     * true = pump ON, false = pump OFF. The actual relay state in
+     * aktuator/pompa is owned by the ESP8266 and is never written by the app.
      */
-    public Task<Void> setPompaManual(boolean on) {
-        return deviceReference.child(PATH_POMPA_MANUAL).setValue(on);
+    public Task<Void> setPompaManual(boolean pumpOn) {
+        return deviceReference.child(PATH_POMPA_MANUAL).setValue(pumpOn);
+    }
+
+    /**
+     * Forces both manual and automatic pump controls OFF during flood.
+     * pompa_manual uses false = OFF; relay_aktif is inverted so true = OFF.
+     * Only pengaturan fields are written; aktuator/pompa stays owned by the
+     * ESP8266.
+     */
+    public Task<Void> setFloodShutdown() {
+        Map<String, Object> updates = new HashMap<>(2);
+        updates.put(PATH_POMPA_MANUAL, false);
+        updates.put(PATH_RELAY_AKTIF, true);
+        return deviceReference.updateChildren(updates);
     }
 
     private void emitSnapshot() {

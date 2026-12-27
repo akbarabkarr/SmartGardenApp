@@ -31,8 +31,7 @@ android {
         buildConfigField "String", "FIREBASE_API_KEY",
                 "\"AIzaSyBSoilMonitorPublicDemoKey000000000\""
 
-        // A device is offline when status/pembaruan_terakhir is older than this.
-        // Change this value to tune the data expiry without touching the UI code.
+        // Offline when status/pembaruan_terakhir stops updating for this long.
         buildConfigField "long", "DATA_STALE_AFTER_SECONDS", "15L"
     }
 

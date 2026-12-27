@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -32,6 +33,7 @@ import com.projek.bsoilapp.model.SensorData;
 import com.projek.bsoilapp.model.SoilCondition;
 import com.projek.bsoilapp.ui.adapter.ActivityAdapter;
 import com.projek.bsoilapp.ui.chart.SensorChartView;
+import com.projek.bsoilapp.ui.gauge.SoilGaugeView;
 import com.projek.bsoilapp.util.UiFormat;
 import com.projek.bsoilapp.viewmodel.DashboardViewModel;
 
@@ -57,7 +59,7 @@ public final class DashboardFragment extends Fragment {
     private View layoutLiveChip;
     private View viewLiveDot;
     private TextView tvLiveLabel;
-    private TextView tvSensorValue;
+    private SoilGaugeView gaugeView;
     private TextView tvRawHint;
 
     private View layoutConditionPanel;
@@ -156,7 +158,7 @@ public final class DashboardFragment extends Fragment {
         layoutLiveChip = view.findViewById(R.id.layoutLiveChip);
         viewLiveDot = view.findViewById(R.id.viewLiveDot);
         tvLiveLabel = view.findViewById(R.id.tvLiveLabel);
-        tvSensorValue = view.findViewById(R.id.tvSensorValue);
+        gaugeView = view.findViewById(R.id.gaugeView);
         tvRawHint = view.findViewById(R.id.tvRawHint);
 
         layoutConditionPanel = view.findViewById(R.id.layoutConditionPanel);
@@ -242,8 +244,10 @@ public final class DashboardFragment extends Fragment {
         DeviceSnapshot snapshot = state.getSnapshot();
         progressLoading.setVisibility(state.isLoading() ? View.VISIBLE : View.GONE);
 
-        cardFirebaseOffline.setVisibility(state.isFirebaseOffline() ? View.VISIBLE : View.GONE);
-        cardDeviceOffline.setVisibility(state.isDeviceStale() ? View.VISIBLE : View.GONE);
+        boolean showFirebaseOffline = state.isFirebaseOffline();
+        boolean showDeviceOffline = state.isDeviceStale();
+        cardFirebaseOffline.setVisibility(showFirebaseOffline ? View.VISIBLE : View.GONE);
+        cardDeviceOffline.setVisibility(showDeviceOffline ? View.VISIBLE : View.GONE);
 
         String error = state.getErrorMessage();
         boolean showError = error != null && !state.isLoading();
@@ -251,6 +255,15 @@ public final class DashboardFragment extends Fragment {
         if (error != null) {
             tvErrorMessage.setText(error);
         }
+
+        int noticeGap = dp(16);
+        setTopMargin(cardError, showError ? noticeGap : 0);
+        setTopMargin(cardFirebaseOffline,
+                !showError && showFirebaseOffline ? noticeGap : 0);
+        setTopMargin(cardDeviceOffline,
+                !showError && !showFirebaseOffline && showDeviceOffline ? noticeGap : 0);
+        updateConditionPanelSpacing(
+                showError || showFirebaseOffline || showDeviceOffline);
 
         renderHeader(state);
         renderLiveChip(state);
@@ -261,6 +274,34 @@ public final class DashboardFragment extends Fragment {
         renderAuto(state);
         renderLeds(snapshot, state.hasEverReported());
         renderActivity(state);
+    }
+
+    /**
+     * Gives a clear gap under the header when no banner is shown, or between
+     * an offline/error box and the ADC card when one of those boxes is visible.
+     */
+    private void updateConditionPanelSpacing(boolean hasTopNotice) {
+        MarginLayoutParams params =
+                (MarginLayoutParams) layoutConditionPanel.getLayoutParams();
+        int desiredTopMargin = hasTopNotice
+                ? dp(4)
+                : dp(16);
+        if (params.topMargin != desiredTopMargin) {
+            params.topMargin = desiredTopMargin;
+            layoutConditionPanel.setLayoutParams(params);
+        }
+    }
+
+    private void setTopMargin(View view, int topMarginPx) {
+        MarginLayoutParams params = (MarginLayoutParams) view.getLayoutParams();
+        if (params.topMargin != topMarginPx) {
+            params.topMargin = topMarginPx;
+            view.setLayoutParams(params);
+        }
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void renderHeader(DashboardUiState state) {
@@ -332,11 +373,34 @@ public final class DashboardFragment extends Fragment {
         DeviceSnapshot snapshot = state.getSnapshot();
         SensorData sensor = snapshot.getSensor();
         boolean valid = state.hasValidReading();
-        tvSensorValue.setText(valid
-                ? String.valueOf(sensor.getValue())
-                : getString(R.string.gauge_no_reading));
+        SoilCondition condition = UiFormat.resolveCondition(snapshot);
+        String label = valid
+                ? UiFormat.conditionLabel(requireContext(), condition)
+                : getString(R.string.gauge_waiting);
+
+        gaugeView.setGaugeData(
+                valid,
+                sensor.getValue(),
+                label,
+                valid ? accentFor(condition) : color(R.color.slate_500),
+                true);
+
         boolean stale = state.isDeviceStale() || state.isFirebaseOffline();
         tvRawHint.setText(stale ? R.string.raw_adc_hint_stale : R.string.raw_adc_hint);
+    }
+
+    private int accentFor(SoilCondition condition) {
+        switch (condition) {
+            case KERING:
+                return color(R.color.orange_600);
+            case BASAH:
+                return color(R.color.green_600);
+            case BANJIR:
+                return color(R.color.red_600);
+            case TIDAK_DIKETAHUI:
+            default:
+                return color(R.color.slate_500);
+        }
     }
 
     private void renderCondition(DashboardUiState state) {

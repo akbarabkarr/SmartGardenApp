@@ -13,7 +13,7 @@ import com.projek.bsoilapp.model.SoilCondition;
 import org.junit.Test;
 
 /**
- * Unit tests for the documented thresholds and timestamp-based online rule.
+ * Unit tests for the documented thresholds and timeout-based online rule.
  */
 public final class SoilLogicTest {
 
@@ -29,7 +29,7 @@ public final class SoilLogicTest {
     }
 
     @Test
-    public void deviceStatus_isOnlineOnlyWhileTimestampIsFresh() {
+    public void deviceStatus_offlineWhenTimestampStopsUpdating() {
         long now = 1_700_000_000_000L;
         long freshSeconds = now / 1000L - 10L;
         DeviceStatus fresh = new DeviceStatus("online", freshSeconds);
@@ -39,6 +39,9 @@ public final class SoilLogicTest {
         DeviceStatus old = new DeviceStatus("online", oldSeconds);
         assertFalse(old.isOnline(now));
         assertTrue(old.isStale(now));
+
+        DeviceStatus connectionOffline = new DeviceStatus("offline", freshSeconds);
+        assertFalse(connectionOffline.isOnline(now));
     }
 
     @Test

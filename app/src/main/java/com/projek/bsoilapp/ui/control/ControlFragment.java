@@ -178,7 +178,8 @@ public final class ControlFragment extends Fragment {
                 }
                 return;
             }
-            // No inversion: switch ON sends true, switch OFF sends false.
+            // Blue/checked switch means pump ON; Firebase pompa_manual uses
+            // the same logical value (true = ON, false = OFF).
             viewModel.setPompaManual(isChecked);
         });
     }
@@ -323,6 +324,7 @@ public final class ControlFragment extends Fragment {
                 && !flood
                 && !state.isControlBusy();
 
+        // state.isPompaManual() is logical ON; checked/blue = pump ON.
         updateManualSwitch(state.isPompaManual());
         switchManualPump.setEnabled(canControl);
         progressManual.setVisibility(updating ? View.VISIBLE : View.GONE);

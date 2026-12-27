@@ -174,7 +174,7 @@
     <!-- States -->
     <string name="loading_message">Menghubungkan ke Firebase…</string>
     <string name="offline_banner">Koneksi aplikasi ke Firebase terputus. Menampilkan data terakhir yang sudah diterima.</string>
-    <string name="device_offline_banner">Perangkat Offline. Timestamp pembaruan sudah melewati batas aktif; data terakhir tetap ditampilkan.</string>
+    <string name="device_offline_banner">Perangkat Offline. Tidak ada pembaruan dari ESP8266; data terakhir tetap ditampilkan.</string>
     <string name="device_never_banner">Belum ada data dari perangkat.</string>
     <string name="error_title">Data belum dapat dimuat</string>
     <string name="error_default">Periksa koneksi internet dan aturan Firebase Realtime Database.</string>
@@ -216,9 +216,9 @@
 
     <!-- Warning dialog -->
     <string name="warning_wet_title">Peringatan Zona Basah</string>
-    <string name="warning_wet_message">Kelembapan tanah memasuki zona basah. Matikan pompa untuk mencegah genangan.</string>
+    <string name="warning_wet_message">Kelembapan tanah memasuki zona basah. Pompa tetap menyala.</string>
     <string name="warning_flood_title">Peringatan Zona Banjir</string>
-    <string name="warning_flood_message">Tanah terdeteksi banjir. Matikan pompa sekarang juga.</string>
+    <string name="warning_flood_message">Tanah terdeteksi banjir. Pompa dimatikan otomatis oleh sistem.</string>
     <string name="warning_close">Tutup peringatan</string>
     <string name="warning_stop_pump">MATIKAN POMPA</string>
     <string name="warning_stop_pump_retry">COBA LAGI</string>
