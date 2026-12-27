@@ -12,11 +12,16 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.projek.bsoilapp.R;
+import com.projek.bsoilapp.model.SoilCondition;
+import com.projek.bsoilapp.ui.alert.WarningAlertPlayer;
+import com.projek.bsoilapp.ui.alert.WarningDialogFragment;
 import com.projek.bsoilapp.ui.control.ControlFragment;
 import com.projek.bsoilapp.ui.dashboard.DashboardFragment;
+import com.projek.bsoilapp.viewmodel.DashboardViewModel;
 
 /**
  * Hosts the two main screens. A single activity keeps the shared Firebase
@@ -28,6 +33,9 @@ public final class MainActivity extends AppCompatActivity {
     private static final String TAG_CONTROL = "control";
 
     private BottomNavigationView bottomNavigation;
+    private WarningAlertPlayer warningAlertPlayer;
+    private WarningDialogFragment activeWarningDialog;
+    private DashboardViewModel viewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,6 +47,58 @@ public final class MainActivity extends AppCompatActivity {
         bottomNavigation = findViewById(R.id.bottomNav);
         applyWindowInsets();
         setupNavigation(savedInstanceState);
+
+        warningAlertPlayer = new WarningAlertPlayer();
+        viewModel = new ViewModelProvider(this).get(DashboardViewModel.class);
+        viewModel.getWarningEvents().observe(this, event -> {
+            SoilCondition condition = event.getIfNotHandled();
+            if (condition == SoilCondition.BASAH || condition == SoilCondition.BANJIR) {
+                showWarning(condition);
+            }
+        });
+    }
+
+    private void showWarning(SoilCondition condition) {
+        stopWarningAlert();
+        FragmentManager manager = getSupportFragmentManager();
+        Fragment existing = manager.findFragmentByTag(WarningDialogFragment.TAG);
+        if (existing instanceof WarningDialogFragment) {
+            ((WarningDialogFragment) existing).dismissAllowingStateLoss();
+        }
+        WarningDialogFragment dialog = WarningDialogFragment.newInstance(condition);
+        activeWarningDialog = dialog;
+        dialog.show(manager, WarningDialogFragment.TAG);
+        warningAlertPlayer.start(getApplicationContext(), condition);
+    }
+
+    public void stopWarningAlert() {
+        activeWarningDialog = null;
+        if (warningAlertPlayer != null) {
+            warningAlertPlayer.stop();
+        }
+    }
+
+    /**
+     * Stops the alert only when the dismissed dialog is the active warning.
+     * This prevents a delayed dismiss callback from an older dialog silencing
+     * a newer, higher-priority warning.
+     */
+    public void stopWarningAlert(WarningDialogFragment dialog) {
+        if (dialog != null && dialog == activeWarningDialog) {
+            stopWarningAlert();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        stopWarningAlert();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopWarningAlert();
+        super.onDestroy();
     }
 
     private void configureSystemBars() {

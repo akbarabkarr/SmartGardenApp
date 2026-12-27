@@ -30,15 +30,10 @@ import com.projek.bsoilapp.model.DeviceSnapshot;
 import com.projek.bsoilapp.model.MonitoringSettings;
 import com.projek.bsoilapp.model.SensorData;
 import com.projek.bsoilapp.model.SoilCondition;
-import com.projek.bsoilapp.model.StatusItem;
-import com.projek.bsoilapp.ui.adapter.StatusItemAdapter;
+import com.projek.bsoilapp.ui.adapter.ActivityAdapter;
 import com.projek.bsoilapp.ui.chart.SensorChartView;
-import com.projek.bsoilapp.ui.gauge.SoilGaugeView;
 import com.projek.bsoilapp.util.UiFormat;
 import com.projek.bsoilapp.viewmodel.DashboardViewModel;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Monitoring dashboard. Every value shown here comes from the last snapshot
@@ -62,8 +57,8 @@ public final class DashboardFragment extends Fragment {
     private View layoutLiveChip;
     private View viewLiveDot;
     private TextView tvLiveLabel;
+    private TextView tvSensorValue;
     private TextView tvRawHint;
-    private SoilGaugeView gaugeView;
 
     private View layoutConditionPanel;
     private View layoutConditionIcon;
@@ -73,19 +68,19 @@ public final class DashboardFragment extends Fragment {
     private TextView tvConditionBadge;
 
     private View layoutConditionDry;
-    private View viewConditionDryDot;
+    private ImageView ivConditionDryIcon;
     private TextView tvConditionDryLabel;
     private TextView tvConditionDryRange;
     private TextView tvConditionDryState;
 
     private View layoutConditionWet;
-    private View viewConditionWetDot;
+    private ImageView ivConditionWetIcon;
     private TextView tvConditionWetLabel;
     private TextView tvConditionWetRange;
     private TextView tvConditionWetState;
 
     private View layoutConditionFlood;
-    private View viewConditionFloodDot;
+    private ImageView ivConditionFloodIcon;
     private TextView tvConditionFloodLabel;
     private TextView tvConditionFloodRange;
     private TextView tvConditionFloodState;
@@ -117,7 +112,8 @@ public final class DashboardFragment extends Fragment {
     private TextView tvLedNote;
 
     private TextView tvActivityNote;
-    private StatusItemAdapter activityAdapter;
+    private TextView tvActivityEmpty;
+    private ActivityAdapter activityAdapter;
 
     @Nullable
     @Override
@@ -160,8 +156,8 @@ public final class DashboardFragment extends Fragment {
         layoutLiveChip = view.findViewById(R.id.layoutLiveChip);
         viewLiveDot = view.findViewById(R.id.viewLiveDot);
         tvLiveLabel = view.findViewById(R.id.tvLiveLabel);
+        tvSensorValue = view.findViewById(R.id.tvSensorValue);
         tvRawHint = view.findViewById(R.id.tvRawHint);
-        gaugeView = view.findViewById(R.id.gaugeView);
 
         layoutConditionPanel = view.findViewById(R.id.layoutConditionPanel);
         layoutConditionIcon = view.findViewById(R.id.layoutConditionIcon);
@@ -171,19 +167,19 @@ public final class DashboardFragment extends Fragment {
         tvConditionBadge = view.findViewById(R.id.tvConditionBadge);
 
         layoutConditionDry = view.findViewById(R.id.layoutConditionDry);
-        viewConditionDryDot = view.findViewById(R.id.viewConditionDryDot);
+        ivConditionDryIcon = view.findViewById(R.id.ivConditionDryIcon);
         tvConditionDryLabel = view.findViewById(R.id.tvConditionDryLabel);
         tvConditionDryRange = view.findViewById(R.id.tvConditionDryRange);
         tvConditionDryState = view.findViewById(R.id.tvConditionDryState);
 
         layoutConditionWet = view.findViewById(R.id.layoutConditionWet);
-        viewConditionWetDot = view.findViewById(R.id.viewConditionWetDot);
+        ivConditionWetIcon = view.findViewById(R.id.ivConditionWetIcon);
         tvConditionWetLabel = view.findViewById(R.id.tvConditionWetLabel);
         tvConditionWetRange = view.findViewById(R.id.tvConditionWetRange);
         tvConditionWetState = view.findViewById(R.id.tvConditionWetState);
 
         layoutConditionFlood = view.findViewById(R.id.layoutConditionFlood);
-        viewConditionFloodDot = view.findViewById(R.id.viewConditionFloodDot);
+        ivConditionFloodIcon = view.findViewById(R.id.ivConditionFloodIcon);
         tvConditionFloodLabel = view.findViewById(R.id.tvConditionFloodLabel);
         tvConditionFloodRange = view.findViewById(R.id.tvConditionFloodRange);
         tvConditionFloodState = view.findViewById(R.id.tvConditionFloodState);
@@ -215,12 +211,13 @@ public final class DashboardFragment extends Fragment {
         tvLedNote = view.findViewById(R.id.tvLedNote);
 
         tvActivityNote = view.findViewById(R.id.tvActivityNote);
+        tvActivityEmpty = view.findViewById(R.id.tvActivityEmpty);
     }
 
     private void setupActivityList(View view) {
         RecyclerView recyclerView = view.findViewById(R.id.rvActivity);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
-        activityAdapter = new StatusItemAdapter();
+        activityAdapter = new ActivityAdapter();
         recyclerView.setAdapter(activityAdapter);
 
         DividerItemDecoration divider =
@@ -257,8 +254,8 @@ public final class DashboardFragment extends Fragment {
 
         renderHeader(state);
         renderLiveChip(state);
-        renderSensor(state);
         renderCondition(state);
+        renderSensor(state);
         renderChart(state);
         renderPump(snapshot, state.hasEverReported());
         renderAuto(state);
@@ -335,18 +332,9 @@ public final class DashboardFragment extends Fragment {
         DeviceSnapshot snapshot = state.getSnapshot();
         SensorData sensor = snapshot.getSensor();
         boolean valid = state.hasValidReading();
-        SoilCondition condition = UiFormat.resolveCondition(snapshot);
-        String label = valid
-                ? UiFormat.conditionLabel(requireContext(), condition)
-                : getString(R.string.gauge_waiting);
-
-        gaugeView.setGaugeData(
-                valid,
-                sensor.getValue(),
-                label,
-                valid ? accentFor(condition) : color(R.color.slate_500),
-                true);
-
+        tvSensorValue.setText(valid
+                ? String.valueOf(sensor.getValue())
+                : getString(R.string.gauge_no_reading));
         boolean stale = state.isDeviceStale() || state.isFirebaseOffline();
         tvRawHint.setText(stale ? R.string.raw_adc_hint_stale : R.string.raw_adc_hint);
     }
@@ -370,7 +358,7 @@ public final class DashboardFragment extends Fragment {
                 iconBackground = R.color.orange_100;
                 accent = R.color.orange_600;
                 dark = R.color.orange_700;
-                iconRes = R.drawable.ic_sun;
+                iconRes = R.drawable.ic_soil_dry;
                 titleRes = R.string.condition_dry_title;
                 subtitleRes = R.string.condition_dry_subtitle;
                 badgeRes = R.string.condition_dry_badge;
@@ -380,7 +368,7 @@ public final class DashboardFragment extends Fragment {
                 iconBackground = R.color.green_100;
                 accent = R.color.green_600;
                 dark = R.color.green_700;
-                iconRes = R.drawable.ic_water_drop;
+                iconRes = R.drawable.ic_soil_wet;
                 titleRes = R.string.condition_wet_title;
                 subtitleRes = R.string.condition_wet_subtitle;
                 badgeRes = R.string.condition_wet_badge;
@@ -390,7 +378,7 @@ public final class DashboardFragment extends Fragment {
                 iconBackground = R.color.red_100;
                 accent = R.color.red_600;
                 dark = R.color.red_700;
-                iconRes = R.drawable.ic_alert;
+                iconRes = R.drawable.ic_soil_flood;
                 titleRes = R.string.condition_flood_title;
                 subtitleRes = R.string.condition_flood_subtitle;
                 badgeRes = R.string.condition_flood_badge;
@@ -427,22 +415,22 @@ public final class DashboardFragment extends Fragment {
         int wetMin = dryMax + 1;
         int wetMax = Math.max(wetMin, floodMin - 1);
 
-        bindConditionTile(layoutConditionDry, viewConditionDryDot,
+        bindConditionTile(layoutConditionDry, ivConditionDryIcon,
                 tvConditionDryLabel, tvConditionDryRange, tvConditionDryState,
                 condition == SoilCondition.KERING, R.color.orange_50,
                 R.color.orange_600, 0, dryMax);
-        bindConditionTile(layoutConditionWet, viewConditionWetDot,
+        bindConditionTile(layoutConditionWet, ivConditionWetIcon,
                 tvConditionWetLabel, tvConditionWetRange, tvConditionWetState,
                 condition == SoilCondition.BASAH, R.color.green_50,
                 R.color.green_600, wetMin, wetMax);
-        bindConditionTile(layoutConditionFlood, viewConditionFloodDot,
+        bindConditionTile(layoutConditionFlood, ivConditionFloodIcon,
                 tvConditionFloodLabel, tvConditionFloodRange, tvConditionFloodState,
                 condition == SoilCondition.BANJIR, R.color.red_50,
                 R.color.red_600, floodMin, 1023);
     }
 
     private void bindConditionTile(View tile,
-                                   View dot,
+                                   ImageView icon,
                                    TextView label,
                                    TextView range,
                                    TextView state,
@@ -452,9 +440,9 @@ public final class DashboardFragment extends Fragment {
                                    int rangeStart,
                                    int rangeEnd) {
         ViewCompat.setBackgroundTintList(tile, ColorStateList.valueOf(
-                color(active ? activeBackground : R.color.surface_soft)));
-        ViewCompat.setBackgroundTintList(dot, ColorStateList.valueOf(
-                color(active ? accent : R.color.slate_200)));
+                color(active ? activeBackground : R.color.surface)));
+        icon.setImageTintList(ColorStateList.valueOf(
+                color(active ? accent : R.color.slate_400)));
         label.setTextColor(color(active ? R.color.text_primary : R.color.text_secondary));
         range.setText(getString(R.string.condition_range, rangeStart, rangeEnd));
         state.setText(active ? R.string.condition_state_active : R.string.condition_state_idle);
@@ -493,7 +481,6 @@ public final class DashboardFragment extends Fragment {
         int valueColor;
         int valueRes;
         int titleRes;
-        int noteRes;
 
         if (!known) {
             badgeBackground = R.color.slate_100;
@@ -503,7 +490,6 @@ public final class DashboardFragment extends Fragment {
             valueColor = R.color.slate_500;
             valueRes = R.string.pump_unknown;
             titleRes = R.string.pump_title_unknown;
-            noteRes = R.string.pump_note_unknown;
         } else if (on) {
             badgeBackground = R.color.green_600;
             accent = R.color.green_600;
@@ -512,7 +498,6 @@ public final class DashboardFragment extends Fragment {
             valueColor = R.color.white;
             valueRes = R.string.pump_on;
             titleRes = R.string.pump_title_on;
-            noteRes = R.string.pump_note_on;
         } else {
             badgeBackground = R.color.slate_100;
             accent = R.color.slate_500;
@@ -521,7 +506,6 @@ public final class DashboardFragment extends Fragment {
             valueColor = R.color.slate_600;
             valueRes = R.string.pump_off;
             titleRes = R.string.pump_title_off;
-            noteRes = R.string.pump_note_off;
         }
 
         ViewCompat.setBackgroundTintList(layoutPumpBadge,
@@ -534,7 +518,7 @@ public final class DashboardFragment extends Fragment {
         tvPumpValue.setText(valueRes);
         tvPumpValue.setTextColor(color(valueColor));
         tvPumpTitle.setText(titleRes);
-        tvPumpNote.setText(noteRes);
+        tvPumpNote.setText(R.string.pump_subtitle);
     }
 
     private void renderAuto(DashboardUiState state) {
@@ -546,26 +530,22 @@ public final class DashboardFragment extends Fragment {
         int accent;
         int iconBackground;
         int valueRes;
-        int noteRes;
 
         if (!known) {
             badgeBackground = R.color.slate_100;
             accent = R.color.slate_400;
             iconBackground = R.color.slate_100;
             valueRes = R.string.auto_unknown;
-            noteRes = R.string.auto_note_unknown;
         } else if (active) {
             badgeBackground = R.color.green_100;
             accent = R.color.green_600;
             iconBackground = R.color.green_50;
             valueRes = R.string.auto_active;
-            noteRes = R.string.auto_note_active;
         } else {
             badgeBackground = R.color.orange_100;
             accent = R.color.orange_600;
             iconBackground = R.color.orange_50;
             valueRes = R.string.auto_inactive;
-            noteRes = R.string.auto_note_inactive;
         }
 
         ViewCompat.setBackgroundTintList(layoutAutoBadge,
@@ -577,7 +557,7 @@ public final class DashboardFragment extends Fragment {
         ivAutoIcon.setImageTintList(ColorStateList.valueOf(color(accent)));
         tvAutoValue.setText(valueRes);
         tvAutoValue.setTextColor(color(known && active ? R.color.green_700 : R.color.slate_600));
-        tvAutoNote.setText(noteRes);
+        tvAutoNote.setText(R.string.auto_subtitle);
     }
 
     private void renderLeds(DeviceSnapshot snapshot, boolean everReported) {
@@ -619,132 +599,26 @@ public final class DashboardFragment extends Fragment {
     }
 
     private void renderActivity(DashboardUiState state) {
-        DeviceSnapshot snapshot = state.getSnapshot();
         boolean ever = state.hasEverReported();
         boolean offline = state.isDeviceStale() || state.isFirebaseOffline();
 
         if (!ever) {
             tvActivityNote.setText(R.string.activity_note_empty);
             tvActivityNote.setTextColor(color(R.color.orange_700));
-            ViewCompat.setBackgroundTintList(tvActivityNote,
-                    ColorStateList.valueOf(color(R.color.orange_50)));
         } else if (offline) {
             tvActivityNote.setText(R.string.activity_note_offline);
             tvActivityNote.setTextColor(color(R.color.orange_700));
-            ViewCompat.setBackgroundTintList(tvActivityNote,
-                    ColorStateList.valueOf(color(R.color.amber_50)));
         } else {
             tvActivityNote.setText(R.string.activity_note_live);
             tvActivityNote.setTextColor(color(R.color.text_secondary));
-            ViewCompat.setBackgroundTintList(tvActivityNote,
-                    ColorStateList.valueOf(color(R.color.surface_soft)));
         }
 
-        SensorData sensor = snapshot.getSensor();
-        ActuatorState actuators = snapshot.getActuators();
-        MonitoringSettings settings = snapshot.getSettings();
-        SoilCondition condition = UiFormat.resolveCondition(snapshot);
-
-        List<StatusItem> items = new ArrayList<>(7);
-        items.add(new StatusItem(StatusItem.Type.SENSOR,
-                getString(R.string.activity_sensor),
-                ever && sensor.hasValue()
-                        ? String.valueOf(sensor.getValue())
-                        : getString(R.string.activity_value_unavailable),
-                ever && sensor.hasValue() ? getString(R.string.gauge_adc_label) : "",
-                ever && sensor.hasValue() ? StatusItem.Tone.INFO : StatusItem.Tone.MUTED));
-
-        items.add(new StatusItem(StatusItem.Type.CONDITION,
-                getString(R.string.activity_condition),
-                !ever || condition == SoilCondition.TIDAK_DIKETAHUI
-                        ? getString(R.string.activity_value_unavailable)
-                        : UiFormat.conditionLabel(requireContext(), condition),
-                "",
-                ever ? conditionTone(condition) : StatusItem.Tone.MUTED));
-
-        boolean pumpKnown = ever && actuators.hasPompa();
-        // Display logic: Firebase true = OFF, Firebase false = ON.
-        boolean pumpOn = pumpKnown && !actuators.isPompaOn();
-        items.add(new StatusItem(StatusItem.Type.PUMP,
-                getString(R.string.activity_pump),
-                pumpKnown
-                        ? getString(pumpOn ? R.string.status_on : R.string.status_off)
-                        : getString(R.string.activity_value_unavailable),
-                "",
-                pumpOn ? StatusItem.Tone.SUCCESS : StatusItem.Tone.MUTED));
-
-        items.add(new StatusItem(StatusItem.Type.LED_DRY,
-                getString(R.string.activity_led_dry),
-                ever && actuators.hasLedKering()
-                        ? getString(actuators.isLedKeringOn()
-                        ? R.string.status_on : R.string.status_off)
-                        : getString(R.string.activity_value_unavailable),
-                "",
-                ever && actuators.hasLedKering() && actuators.isLedKeringOn()
-                        ? StatusItem.Tone.WARNING : StatusItem.Tone.MUTED));
-
-        items.add(new StatusItem(StatusItem.Type.LED_BASAH,
-                getString(R.string.activity_led_basah),
-                ever && actuators.hasLedBasah()
-                        ? getString(actuators.isLedBasahOn()
-                        ? R.string.status_on : R.string.status_off)
-                        : getString(R.string.activity_value_unavailable),
-                "",
-                ever && actuators.hasLedBasah() && actuators.isLedBasahOn()
-                        ? StatusItem.Tone.SUCCESS : StatusItem.Tone.MUTED));
-
-        boolean relayKnown = ever && settings.isRelayKnown();
-        // Display mapping: relay_aktif false = Aktif/ON, true = Nonaktif/OFF.
-        boolean relayActive = relayKnown && !settings.isRelayAktif();
-        items.add(new StatusItem(StatusItem.Type.AUTO_MODE,
-                getString(R.string.activity_auto),
-                relayKnown
-                        ? getString(relayActive
-                        ? R.string.auto_active : R.string.auto_inactive)
-                        : getString(R.string.activity_value_unavailable),
-                "",
-                relayActive
-                        ? StatusItem.Tone.SUCCESS : StatusItem.Tone.MUTED));
-
-        items.add(new StatusItem(StatusItem.Type.LAST_UPDATE,
-                getString(R.string.activity_update),
-                ever ? UiFormat.formatTimestamp(requireContext(),
-                        snapshot.getStatus().getUpdatedAtEpochSeconds())
-                        : getString(R.string.activity_value_unavailable),
-                ever ? UiFormat.formatRelativeAge(requireContext(),
-                        snapshot.getStatus().getUpdatedAtEpochSeconds(),
-                        state.getNowMillis()) : "",
-                ever ? StatusItem.Tone.INFO : StatusItem.Tone.MUTED));
-
-        activityAdapter.submitList(items);
-    }
-
-    private StatusItem.Tone conditionTone(SoilCondition condition) {
-        switch (condition) {
-            case KERING:
-                return StatusItem.Tone.WARNING;
-            case BASAH:
-                return StatusItem.Tone.SUCCESS;
-            case BANJIR:
-                return StatusItem.Tone.DANGER;
-            case TIDAK_DIKETAHUI:
-            default:
-                return StatusItem.Tone.MUTED;
-        }
-    }
-
-    private int accentFor(SoilCondition condition) {
-        switch (condition) {
-            case KERING:
-                return color(R.color.orange_600);
-            case BASAH:
-                return color(R.color.green_600);
-            case BANJIR:
-                return color(R.color.red_600);
-            case TIDAK_DIKETAHUI:
-            default:
-                return color(R.color.slate_500);
-        }
+        activityAdapter.submit(state.getActivities(), state.getNowMillis());
+        boolean empty = state.getActivities().isEmpty();
+        tvActivityEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
+        tvActivityEmpty.setText(ever
+                ? R.string.activity_empty
+                : R.string.activity_note_empty);
     }
 
     private int color(@ColorRes int resource) {

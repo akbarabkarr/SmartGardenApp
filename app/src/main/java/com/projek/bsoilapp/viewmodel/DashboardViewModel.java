@@ -11,6 +11,8 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.google.android.gms.tasks.Task;
 import com.projek.bsoilapp.R;
+import com.projek.bsoilapp.model.ActivityItem;
+import com.projek.bsoilapp.model.ActuatorState;
 import com.projek.bsoilapp.model.DashboardUiState;
 import com.projek.bsoilapp.model.DeviceSnapshot;
 import com.projek.bsoilapp.model.MonitoringSettings;
@@ -39,11 +41,14 @@ public final class DashboardViewModel extends AndroidViewModel {
     private static final long LOAD_TIMEOUT_MS = 12_000L;
     private static final long CLOCK_TICK_MS = 5_000L;
     private static final int MAX_SAMPLES = 40;
+    private static final int MAX_ACTIVITIES = 12;
 
     private final MutableLiveData<DashboardUiState> uiState = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
+    private final MutableLiveData<Event<SoilCondition>> warningEvents = new MutableLiveData<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<SensorSample> samples = new ArrayList<>(MAX_SAMPLES);
+    private final List<ActivityItem> activities = new ArrayList<>(MAX_ACTIVITIES);
 
     private final Runnable loadTimeout = this::handleLoadTimeout;
     private final Runnable clockTick = this::handleClockTick;
@@ -66,6 +71,14 @@ public final class DashboardViewModel extends AndroidViewModel {
     private boolean hasReceivedData;
     private String errorMessage;
 
+    private SoilCondition lastTrackedCondition;
+    private Boolean lastTrackedPumpOn;
+
+    private boolean emergencyStopSending;
+    private boolean emergencyStopAwaitingConfirm;
+    private boolean emergencyStopConfirmed;
+    private String emergencyStopError;
+
     public DashboardViewModel(@NonNull Application application) {
         super(application);
         emit();
@@ -78,6 +91,14 @@ public final class DashboardViewModel extends AndroidViewModel {
 
     public LiveData<Event<String>> getMessages() {
         return messages;
+    }
+
+    /**
+     * Emits once when the soil condition transitions into the wet or flood zone.
+     * Repeated Firebase snapshots with the same condition do not emit again.
+     */
+    public LiveData<Event<SoilCondition>> getWarningEvents() {
+        return warningEvents;
     }
 
     public void retry() {
@@ -241,6 +262,77 @@ public final class DashboardViewModel extends AndroidViewModel {
         });
     }
 
+    /**
+     * Sends the emergency OFF command from the warning dialog.
+     *
+     * <p>Manual mode writes {@code false} to {@code pengaturan/pompa_manual}.
+     * Automatic mode writes {@code false} to {@code pengaturan/relay_aktif}.
+     * {@code aktuator/pompa} is never written; confirmation is read back from
+     * the ESP8266 status through the existing Firebase listener.</p>
+     */
+    public void requestEmergencyStop() {
+        if (repository == null) {
+            emergencyStopError = getApplication().getString(R.string.warning_command_failed);
+            emit();
+            return;
+        }
+        if (emergencyStopSending || emergencyStopAwaitingConfirm || emergencyStopConfirmed) {
+            emit();
+            return;
+        }
+
+        final boolean manual = MonitoringSettings.MODE_MANUAL.equals(modeOperasi);
+        emergencyStopSending = true;
+        emergencyStopAwaitingConfirm = false;
+        emergencyStopConfirmed = false;
+        emergencyStopError = null;
+        emit();
+
+        Task<Void> task = manual
+                ? repository.setPompaManual(false)
+                : repository.setRelayActive(false);
+        task.addOnCompleteListener(completed -> {
+            emergencyStopSending = false;
+            if (completed.isSuccessful()) {
+                if (manual) {
+                    pompaManual = false;
+                }
+                emergencyStopAwaitingConfirm = true;
+                emergencyStopError = null;
+                messages.setValue(new Event<>(getApplication().getString(
+                        R.string.warning_command_sent)));
+                checkEmergencyStopConfirmation();
+            } else {
+                emergencyStopError = getApplication().getString(
+                        R.string.warning_command_failed);
+                messages.setValue(new Event<>(emergencyStopError));
+            }
+            emit();
+        });
+    }
+
+    private void checkEmergencyStopConfirmation() {
+        if (!emergencyStopAwaitingConfirm) {
+            return;
+        }
+        ActuatorState actuators = latestSnapshot.getActuators();
+        // Existing device mapping: aktuator/pompa true means the pump is OFF.
+        boolean pumpReportedOff = latestSnapshot.hasEverReported()
+                && actuators.hasPompa()
+                && actuators.isPompaOn();
+        if (pumpReportedOff) {
+            emergencyStopAwaitingConfirm = false;
+            emergencyStopConfirmed = true;
+        }
+    }
+
+    private void resetEmergencyStopState() {
+        emergencyStopSending = false;
+        emergencyStopAwaitingConfirm = false;
+        emergencyStopConfirmed = false;
+        emergencyStopError = null;
+    }
+
     private boolean isControlBusy() {
         return relayWriteInFlight || modeWriteInFlight || manualWriteInFlight;
     }
@@ -328,7 +420,61 @@ public final class DashboardViewModel extends AndroidViewModel {
             addSample(latestSnapshot.getSensor());
         }
 
+        processMonitorTransitions();
+        checkEmergencyStopConfirmation();
         emit();
+    }
+
+    /**
+     * Detects real condition and pump transitions only. The same snapshot values
+     * arriving from multiple Firebase listeners never create duplicate entries
+     * or repeat warning alerts.
+     */
+    private void processMonitorTransitions() {
+        if (!latestSnapshot.hasEverReported()) {
+            return;
+        }
+
+        SoilCondition condition = UiFormat.resolveCondition(latestSnapshot);
+        if (condition != SoilCondition.TIDAK_DIKETAHUI && condition != lastTrackedCondition) {
+            lastTrackedCondition = condition;
+            addActivity(activityForCondition(condition));
+            if (condition == SoilCondition.BASAH || condition == SoilCondition.BANJIR) {
+                resetEmergencyStopState();
+                warningEvents.setValue(new Event<>(condition));
+            }
+        }
+
+        ActuatorState actuators = latestSnapshot.getActuators();
+        if (actuators.hasPompa()) {
+            // Existing device mapping: aktuator/pompa false means pump ON.
+            boolean pumpOn = !actuators.isPompaOn();
+            if (lastTrackedPumpOn == null || lastTrackedPumpOn != pumpOn) {
+                lastTrackedPumpOn = pumpOn;
+                addActivity(pumpOn
+                        ? ActivityItem.Type.PUMP_ON
+                        : ActivityItem.Type.PUMP_OFF);
+            }
+        }
+    }
+
+    private ActivityItem.Type activityForCondition(SoilCondition condition) {
+        switch (condition) {
+            case KERING:
+                return ActivityItem.Type.CONDITION_DRY;
+            case BASAH:
+                return ActivityItem.Type.CONDITION_WET;
+            case BANJIR:
+            default:
+                return ActivityItem.Type.CONDITION_FLOOD;
+        }
+    }
+
+    private void addActivity(ActivityItem.Type type) {
+        activities.add(0, new ActivityItem(type, System.currentTimeMillis()));
+        while (activities.size() > MAX_ACTIVITIES) {
+            activities.remove(activities.size() - 1);
+        }
     }
 
     private void addSample(SensorData sensor) {
@@ -360,7 +506,12 @@ public final class DashboardViewModel extends AndroidViewModel {
                 errorMessage,
                 latestSnapshot,
                 samples,
-                System.currentTimeMillis()));
+                System.currentTimeMillis(),
+                activities,
+                emergencyStopSending,
+                emergencyStopAwaitingConfirm,
+                emergencyStopConfirmed,
+                emergencyStopError));
     }
 
     @Override

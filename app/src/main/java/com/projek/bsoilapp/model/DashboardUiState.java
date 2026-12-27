@@ -25,6 +25,11 @@ public final class DashboardUiState {
     private final DeviceSnapshot snapshot;
     private final List<SensorSample> samples;
     private final long nowMillis;
+    private final List<ActivityItem> activities;
+    private final boolean emergencyStopSending;
+    private final boolean emergencyStopAwaitingConfirmation;
+    private final boolean emergencyStopConfirmed;
+    private final String emergencyStopError;
 
     public DashboardUiState(boolean loading,
                             boolean connectionKnown,
@@ -41,7 +46,12 @@ public final class DashboardUiState {
                             String errorMessage,
                             DeviceSnapshot snapshot,
                             List<SensorSample> samples,
-                            long nowMillis) {
+                            long nowMillis,
+                            List<ActivityItem> activities,
+                            boolean emergencyStopSending,
+                            boolean emergencyStopAwaitingConfirmation,
+                            boolean emergencyStopConfirmed,
+                            String emergencyStopError) {
         this.loading = loading;
         this.connectionKnown = connectionKnown;
         this.firebaseConnected = firebaseConnected;
@@ -60,6 +70,13 @@ public final class DashboardUiState {
                 ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(samples));
         this.nowMillis = nowMillis;
+        this.activities = activities == null
+                ? Collections.emptyList()
+                : Collections.unmodifiableList(new ArrayList<>(activities));
+        this.emergencyStopSending = emergencyStopSending;
+        this.emergencyStopAwaitingConfirmation = emergencyStopAwaitingConfirmation;
+        this.emergencyStopConfirmed = emergencyStopConfirmed;
+        this.emergencyStopError = emergencyStopError;
     }
 
     public boolean isLoading() {
@@ -144,6 +161,30 @@ public final class DashboardUiState {
 
     public long getNowMillis() {
         return nowMillis;
+    }
+
+    public List<ActivityItem> getActivities() {
+        return activities;
+    }
+
+    public boolean isEmergencyStopSending() {
+        return emergencyStopSending;
+    }
+
+    public boolean isEmergencyStopAwaitingConfirmation() {
+        return emergencyStopAwaitingConfirmation;
+    }
+
+    public boolean isEmergencyStopConfirmed() {
+        return emergencyStopConfirmed;
+    }
+
+    public String getEmergencyStopError() {
+        return emergencyStopError;
+    }
+
+    public boolean isEmergencyStopBusy() {
+        return emergencyStopSending || emergencyStopAwaitingConfirmation;
     }
 
     public DeviceStatus getStatus() {

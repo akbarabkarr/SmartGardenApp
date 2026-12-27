@@ -113,6 +113,32 @@ public final class UiFormat {
         return context.getString(R.string.time_days_ago, days);
     }
 
+    /**
+     * Compact relative time for the activity list, e.g. "3 mnt lalu".
+     */
+    public static String formatCompactRelativeAge(Context context,
+                                                  long timestampMillis,
+                                                  long nowMillis) {
+        long ageMillis = Math.max(0L, nowMillis - timestampMillis);
+        long seconds = ageMillis / 1000L;
+        if (seconds < 10L) {
+            return context.getString(R.string.activity_time_now);
+        }
+        if (seconds < 60L) {
+            return context.getString(R.string.activity_time_seconds, seconds);
+        }
+        long minutes = seconds / 60L;
+        if (minutes < 60L) {
+            return context.getString(R.string.activity_time_minutes, minutes);
+        }
+        long hours = minutes / 60L;
+        if (hours < 24L) {
+            return context.getString(R.string.activity_time_hours, hours);
+        }
+        long days = hours / 24L;
+        return context.getString(R.string.activity_time_days, days);
+    }
+
     private static long toMillis(long epochSeconds) {
         return epochSeconds > 100_000_000_000L ? epochSeconds : epochSeconds * 1000L;
     }

@@ -68,10 +68,6 @@ public final class ControlFragment extends Fragment {
     private TextView tvManualPumpState;
     private TextView tvManualPending;
 
-    private TextView tvThresholdDryValue;
-    private TextView tvThresholdFloodValue;
-    private TextView tvThresholdNote;
-
     private View layoutPumpBadge;
     private View viewPumpDot;
     private TextView tvPumpValue;
@@ -138,10 +134,6 @@ public final class ControlFragment extends Fragment {
         tvManualPumpState = view.findViewById(R.id.tvManualPumpState);
         tvManualPending = view.findViewById(R.id.tvManualPending);
 
-        tvThresholdDryValue = view.findViewById(R.id.tvThresholdDryValue);
-        tvThresholdFloodValue = view.findViewById(R.id.tvThresholdFloodValue);
-        tvThresholdNote = view.findViewById(R.id.tvThresholdNote);
-
         layoutPumpBadge = view.findViewById(R.id.layoutControlPumpBadge);
         viewPumpDot = view.findViewById(R.id.viewControlPumpDot);
         tvPumpValue = view.findViewById(R.id.tvControlPumpValue);
@@ -201,7 +193,6 @@ public final class ControlFragment extends Fragment {
         renderHeader(state);
         renderMode(state);
         renderAuto(state);
-        renderThresholds(state.getSettings(), state.hasEverReported());
         renderManual(state);
         renderPump(state);
     }
@@ -311,20 +302,6 @@ public final class ControlFragment extends Fragment {
                 ColorStateList.valueOf(color(background)));
         tvAutoControlState.setTextColor(color(textColor));
         tvAutoControlState.setText(stateText);
-    }
-
-    private void renderThresholds(MonitoringSettings settings, boolean everReported) {
-        tvThresholdDryValue.setText(everReported
-                ? String.valueOf(settings.getBatasKering())
-                : getString(R.string.gauge_no_reading));
-        tvThresholdFloodValue.setText(everReported
-                ? String.valueOf(settings.getBatasBanjir())
-                : getString(R.string.gauge_no_reading));
-        tvThresholdNote.setText(!everReported
-                ? R.string.device_never_banner
-                : settings.hasAllThresholds()
-                ? R.string.threshold_info
-                : R.string.threshold_default_note);
     }
 
     private void renderManual(DashboardUiState state) {

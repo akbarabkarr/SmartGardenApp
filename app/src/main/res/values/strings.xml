@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Smart Soil Monitoring</string>
+    <string name="app_name">BarSoilApp</string>
 
     <!-- Navigation and header -->
     <string name="nav_dashboard">Dashboard</string>
@@ -30,19 +30,19 @@
     <string name="raw_adc_hint_stale">Data terakhir · perangkat tidak mengirim pembaruan baru</string>
     <string name="condition_dry_title">Tanah Kering</string>
     <string name="condition_dry_label">Kering</string>
-    <string name="condition_dry_subtitle">Nilai sensor berada pada atau di bawah batas kering.</string>
+    <string name="condition_dry_subtitle">Tanah di bawah batas kering.</string>
     <string name="condition_dry_badge">Perlu perhatian</string>
     <string name="condition_wet_title">Tanah Basah</string>
     <string name="condition_wet_label">Basah</string>
-    <string name="condition_wet_subtitle">Nilai sensor berada di antara batas kering dan batas banjir.</string>
+    <string name="condition_wet_subtitle">Tanah dalam rentang basah.</string>
     <string name="condition_wet_badge">Dalam rentang</string>
     <string name="condition_flood_title">Tanah Banjir</string>
     <string name="condition_flood_label">Banjir</string>
-    <string name="condition_flood_subtitle">Nilai sensor mencapai atau melewati batas banjir. Pompa harus OFF.</string>
+    <string name="condition_flood_subtitle">Melewati batas banjir. Pompa harus OFF.</string>
     <string name="condition_flood_badge">Peringatan</string>
     <string name="condition_unknown_title">Kondisi belum diketahui</string>
     <string name="condition_unknown_label">Tidak diketahui</string>
-    <string name="condition_unknown_subtitle">Menunggu data sensor yang valid dari perangkat.</string>
+    <string name="condition_unknown_subtitle">Menunggu data sensor valid.</string>
     <string name="condition_unknown_badge">Menunggu data</string>
     <string name="condition_range">%1$d–%2$d</string>
     <string name="condition_range_dry_default">0–50</string>
@@ -61,9 +61,9 @@
     <string name="chart_subtitle">Pembacaan yang diterima selama aplikasi terbuka</string>
     <string name="chart_chip">SESI INI</string>
     <string name="chart_empty">Belum ada data grafik</string>
-    <string name="chart_hint_empty">Belum ada pembacaan sensor untuk digrafikkan.</string>
-    <string name="chart_hint_single">1 pembacaan diterima. Grafik terbentuk saat data baru masuk.</string>
-    <string name="chart_hint_multi">%1$d pembacaan sesi ini. Firebase hanya menyimpan nilai terbaru, jadi tidak ada grafik historis.</string>
+    <string name="chart_hint_empty">Belum ada pembacaan sensor.</string>
+    <string name="chart_hint_single">1 pembacaan diterima.</string>
+    <string name="chart_hint_multi">%1$d pembacaan sesi ini.</string>
     <string name="chart_legend_dry">Batas kering</string>
     <string name="chart_legend_flood">Batas banjir</string>
     <string name="chart_legend_dry_value">Batas kering %1$d</string>
@@ -103,14 +103,14 @@
     <string name="led_wet_title">LED Basah</string>
     <string name="led_dry_subtitle">Indikator tanah kering</string>
     <string name="led_wet_subtitle">Indikator tanah basah</string>
-    <string name="led_wet_flood_note">Saat kondisi Banjir, LED Basah berkedip secara fisik pada perangkat. Aplikasi tidak menampilkan fase kedipan.</string>
+    <string name="led_wet_flood_note">LED Basah berkedip saat kondisi banjir.</string>
 
     <!-- Last activity -->
     <string name="section_activity">Aktivitas Terakhir</string>
     <string name="activity_subtitle">Data terakhir yang tersimpan di Firebase</string>
-    <string name="activity_note_offline">Menampilkan data terakhir yang diterima dari perangkat.</string>
-    <string name="activity_note_live">Data terakhir dari perangkat, diperbarui langsung dari Firebase.</string>
-    <string name="activity_note_empty">Belum ada data dari perangkat.</string>
+    <string name="activity_note_offline">Data terakhir perangkat</string>
+    <string name="activity_note_live">Aktivitas sesi ini</string>
+    <string name="activity_note_empty">Belum ada data perangkat</string>
     <string name="activity_sensor">Nilai sensor terakhir</string>
     <string name="activity_condition">Kondisi tanah terakhir</string>
     <string name="activity_pump">Kondisi pompa terakhir</string>
@@ -199,5 +199,35 @@
 
     <!-- Footer -->
     <string name="footer_note">Nilai sensor adalah ADC mentah · bukan persentase kelembapan.</string>
-    <string name="footer_source">Smart Soil Monitoring · Firebase Realtime Database</string>
+    <string name="footer_source">BarSoilApp · Firebase Realtime Database</string>
+
+    <!-- Activity list -->
+    <string name="activity_time_now">baru saja</string>
+    <string name="activity_time_seconds">%1$d dtk lalu</string>
+    <string name="activity_time_minutes">%1$d mnt lalu</string>
+    <string name="activity_time_hours">%1$d jam lalu</string>
+    <string name="activity_time_days">%1$d hari lalu</string>
+    <string name="activity_pump_on">Pompa dinyalakan</string>
+    <string name="activity_pump_off">Pompa dimatikan</string>
+    <string name="activity_condition_dry">Kondisi: Kering</string>
+    <string name="activity_condition_wet">Kondisi: Basah</string>
+    <string name="activity_condition_flood">Kondisi: Banjir</string>
+    <string name="activity_empty">Belum ada perubahan aktivitas.</string>
+
+    <!-- Warning dialog -->
+    <string name="warning_wet_title">Peringatan Zona Basah</string>
+    <string name="warning_wet_message">Kelembapan tanah memasuki zona basah. Matikan pompa untuk mencegah genangan.</string>
+    <string name="warning_flood_title">Peringatan Zona Banjir</string>
+    <string name="warning_flood_message">Tanah terdeteksi banjir. Matikan pompa sekarang juga.</string>
+    <string name="warning_close">Tutup peringatan</string>
+    <string name="warning_stop_pump">MATIKAN POMPA</string>
+    <string name="warning_stop_pump_retry">COBA LAGI</string>
+    <string name="warning_stop_pump_sending">MENGIRIM...</string>
+    <string name="warning_stop_pump_waiting">MENUNGGU...</string>
+    <string name="warning_pump_off_confirmed">POMPA OFF</string>
+    <string name="warning_sending">Mengirim perintah ke perangkat...</string>
+    <string name="warning_awaiting">Perintah terkirim. Menunggu konfirmasi ESP8266...</string>
+    <string name="warning_confirmed">Pompa sudah OFF dan dikonfirmasi perangkat.</string>
+    <string name="warning_command_sent">Perintah matikan pompa dikirim.</string>
+    <string name="warning_command_failed">Gagal mengirim perintah matikan pompa.</string>
 </resources>
