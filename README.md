@@ -1,4 +1,4 @@
-# Soil Moisture Monitor
+# BarSoilApp
 
 Aplikasi Android native (Java) untuk memantau kelembapan tanah dari ESP8266 melalui
 Firebase Realtime Database. Dashboard memakai Material Design 3, arsitektur MVVM,
