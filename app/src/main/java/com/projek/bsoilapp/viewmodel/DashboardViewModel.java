@@ -67,6 +67,7 @@ public final class DashboardViewModel extends AndroidViewModel {
     private boolean manualWriteInFlight;
     private boolean floodShutdownInFlight;
     private long lastFloodShutdownAttemptMs;
+    private long lastAutoOffAttemptMs;
 
     private boolean loading = true;
     private boolean connectionKnown;
@@ -111,12 +112,11 @@ public final class DashboardViewModel extends AndroidViewModel {
      * Writes the automatic permission flag to pengaturan/relay_aktif. Only
      * accepted in automatic mode; the pump node is never touched by the app.
      *
-     * <p>Display mapping: switch ON (right) = Firebase false, switch OFF (left)
-     * = Firebase true. The raw Firebase value is inverted on read and write so
-     * the switch position matches the displayed status.</p>
+     * <p>Mapping: switch ON (right) = Firebase true/active, switch OFF (left)
+     * = Firebase false/inactive.</p>
      */
     public void setRelayActive(boolean active) {
-        boolean rawValue = !active;
+        boolean rawValue = active;
         if (isControlBusy()
                 || !MonitoringSettings.MODE_OTOMATIS.equals(modeOperasi)
                 || (relayAktif != null && relayAktif == rawValue)) {
@@ -146,9 +146,8 @@ public final class DashboardViewModel extends AndroidViewModel {
                 messages.setValue(new Event<>(
                         getApplication().getString(R.string.control_save_error)));
             }
-            if (isFlooding()) {
-                enforceFloodPumpOff();
-            }
+            enforceSafetyPumpOff();
+            applyPendingPumpSync();
             emit();
         });
     }
@@ -266,21 +265,20 @@ public final class DashboardViewModel extends AndroidViewModel {
                 messages.setValue(new Event<>(
                         getApplication().getString(R.string.manual_save_error)));
             }
-            if (isFlooding()) {
-                enforceFloodPumpOff();
-            }
+            enforceSafetyPumpOff();
+            applyPendingPumpSync();
             emit();
         });
     }
 
     /**
      * Synchronizes pump control with the latest soil condition.
-     * Dry and wet soil keep the pump ON; only flooded soil turns it OFF.
+     * In automatic mode dry soil runs the pump and wet or flooded soil stops
+     * it. {@code pengaturan/relay_aktif} is active-high: raw {@code true} =
+     * relay/automatic ON, raw {@code false} = relay/automatic OFF.
      *
-     * <p>Manual mode writes {@code pengaturan/pompa_manual} where
-     * true = pump ON and false = OFF. Automatic mode toggles the automatic
-     * permission {@code pengaturan/relay_aktif} where raw {@code false} = auto
-     * ON and raw {@code true} = OFF.</p>
+     * <p>Manual mode is controlled by the user; non-flood condition changes
+     * never overwrite {@code pengaturan/pompa_manual}.</p>
      */
     private void applyPendingPumpSync() {
         SoilCondition condition = pendingPumpSyncCondition;
@@ -292,65 +290,107 @@ public final class DashboardViewModel extends AndroidViewModel {
             enforceFloodPumpOff();
             return;
         }
-
         if (MonitoringSettings.MODE_MANUAL.equals(modeOperasi)) {
-            // Non-flood soil keeps the manual pump command ON.
-            boolean pumpOn = true;
-            if (pompaManual == null || manualWriteInFlight) {
-                return;
-            }
-            if (pompaManual == pumpOn) {
-                pendingPumpSyncCondition = null;
-                return;
-            }
             pendingPumpSyncCondition = null;
-            pompaManual = pumpOn;
-            manualWriteInFlight = true;
-            emit();
-
-            repository.setPompaManual(pumpOn).addOnCompleteListener(task -> {
-                manualWriteInFlight = false;
-                if (!task.isSuccessful()) {
-                    messages.setValue(new Event<>(getApplication().getString(
-                            R.string.manual_save_error)));
-                }
-                if (isFlooding()) {
-                    enforceFloodPumpOff();
-                }
-                emit();
-            });
+            return;
+        }
+        if (!MonitoringSettings.MODE_OTOMATIS.equals(modeOperasi)) {
+            // Mode not loaded yet; keep the pending condition until settings arrive.
             return;
         }
 
-        if (MonitoringSettings.MODE_OTOMATIS.equals(modeOperasi)) {
-            // Auto permission is active-low: false = allowed/ON.
-            boolean rawValue = false;
-            if (relayAktif == null || relayWriteInFlight) {
-                return;
-            }
-            if (relayAktif == rawValue) {
-                pendingPumpSyncCondition = null;
-                return;
-            }
-            pendingPumpSyncCondition = null;
-            Boolean previous = relayAktif;
-            relayAktif = rawValue;
-            relayWriteInFlight = true;
-            emit();
-
-            repository.setRelayActive(rawValue).addOnCompleteListener(task -> {
-                relayWriteInFlight = false;
-                if (!task.isSuccessful()) {
-                    relayAktif = previous;
-                    messages.setValue(new Event<>(getApplication().getString(
-                            R.string.control_save_error)));
-                }
-                if (isFlooding()) {
-                    enforceFloodPumpOff();
-                }
-                emit();
-            });
+        // Kering -> relay ON (true, pump ON).
+        // Basah -> relay OFF (false, pump OFF).
+        boolean rawValue = condition != SoilCondition.BASAH;
+        if (relayAktif == null || relayWriteInFlight) {
+            return;
         }
+        if (relayAktif == rawValue) {
+            pendingPumpSyncCondition = null;
+            if (!rawValue) {
+                enforceWetPumpOff();
+            }
+            return;
+        }
+        pendingPumpSyncCondition = null;
+        Boolean previous = relayAktif;
+        relayAktif = rawValue;
+        relayWriteInFlight = true;
+        if (!rawValue) {
+            lastAutoOffAttemptMs = System.currentTimeMillis();
+        }
+        emit();
+
+        repository.setRelayActive(rawValue).addOnCompleteListener(task -> {
+            relayWriteInFlight = false;
+            if (!task.isSuccessful()) {
+                relayAktif = previous;
+                messages.setValue(new Event<>(getApplication().getString(
+                        R.string.control_save_error)));
+            }
+            enforceSafetyPumpOff();
+            applyPendingPumpSync();
+            emit();
+        });
+    }
+
+    /**
+     * Runs the safety shutdown that matches the current soil condition.
+     */
+    private void enforceSafetyPumpOff() {
+        SoilCondition condition = UiFormat.resolveCondition(latestSnapshot);
+        if (condition == SoilCondition.BANJIR) {
+            enforceFloodPumpOff();
+        } else if (condition == SoilCondition.BASAH) {
+            enforceWetPumpOff();
+        }
+    }
+
+    /**
+     * In automatic mode wet soil must stop the pump. Writes both
+     * {@code pengaturan/relay_aktif = false} and
+     * {@code pengaturan/pompa_manual = false} even while a warning dialog is
+     * visible, and retries when the device still reports the pump ON.
+     */
+    private void enforceWetPumpOff() {
+        if (repository == null
+                || relayWriteInFlight
+                || manualWriteInFlight
+                || floodShutdownInFlight
+                || !MonitoringSettings.MODE_OTOMATIS.equals(modeOperasi)
+                || UiFormat.resolveCondition(latestSnapshot) != SoilCondition.BASAH) {
+            return;
+        }
+        boolean settingsAlreadyOff = Boolean.FALSE.equals(pompaManual)
+                && Boolean.FALSE.equals(relayAktif);
+        if (settingsAlreadyOff && isPumpReportedOff()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (Boolean.FALSE.equals(relayAktif)
+                && now - lastAutoOffAttemptMs < FLOOD_SHUTDOWN_RETRY_MS) {
+            return;
+        }
+        lastAutoOffAttemptMs = now;
+        floodShutdownInFlight = true;
+        Boolean previousManual = pompaManual;
+        Boolean previousRelay = relayAktif;
+        pompaManual = false;
+        relayAktif = false;
+        emit();
+
+        repository.setFloodShutdown().addOnCompleteListener(task -> {
+            floodShutdownInFlight = false;
+            if (!task.isSuccessful()) {
+                pompaManual = previousManual;
+                relayAktif = previousRelay;
+                messages.setValue(new Event<>(getApplication().getString(
+                        R.string.control_save_error)));
+            }
+            enforceSafetyPumpOff();
+            applyPendingPumpSync();
+            emit();
+        });
     }
 
     /**
@@ -367,7 +407,7 @@ public final class DashboardViewModel extends AndroidViewModel {
             return;
         }
         boolean settingsAlreadyOff = Boolean.FALSE.equals(pompaManual)
-                && Boolean.TRUE.equals(relayAktif);
+                && Boolean.FALSE.equals(relayAktif);
         if (settingsAlreadyOff && isPumpReportedOff()) {
             return;
         }
@@ -380,7 +420,7 @@ public final class DashboardViewModel extends AndroidViewModel {
         Boolean previousManual = pompaManual;
         Boolean previousRelay = relayAktif;
         pompaManual = false;
-        relayAktif = true;
+        relayAktif = false;
         emit();
 
         repository.setFloodShutdown().addOnCompleteListener(task -> {
@@ -391,16 +431,18 @@ public final class DashboardViewModel extends AndroidViewModel {
                 messages.setValue(new Event<>(getApplication().getString(
                         R.string.control_save_error)));
             }
+            enforceSafetyPumpOff();
+            applyPendingPumpSync();
             emit();
         });
     }
 
     private boolean isPumpReportedOff() {
         ActuatorState actuators = latestSnapshot.getActuators();
-        // Existing device mapping: aktuator/pompa true means the pump is OFF.
+        // Mapping: aktuator/pompa true means the pump is ON, false means OFF.
         return latestSnapshot.hasEverReported()
                 && actuators.hasPompa()
-                && actuators.isPompaOn();
+                && !actuators.isPompaOn();
     }
 
     private boolean isControlBusy() {
@@ -495,9 +537,7 @@ public final class DashboardViewModel extends AndroidViewModel {
 
         processMonitorTransitions();
         applyPendingPumpSync();
-        if (UiFormat.resolveCondition(latestSnapshot) == SoilCondition.BANJIR) {
-            enforceFloodPumpOff();
-        }
+        enforceSafetyPumpOff();
         emit();
     }
 
@@ -525,8 +565,8 @@ public final class DashboardViewModel extends AndroidViewModel {
 
         ActuatorState actuators = latestSnapshot.getActuators();
         if (actuators.hasPompa()) {
-            // Existing device mapping: aktuator/pompa false means pump ON.
-            boolean pumpOn = !actuators.isPompaOn();
+            // Mapping: aktuator/pompa true means pump ON.
+            boolean pumpOn = actuators.isPompaOn();
             if (lastTrackedPumpOn == null || lastTrackedPumpOn != pumpOn) {
                 lastTrackedPumpOn = pumpOn;
                 // Do not create two rows with the same time when condition and

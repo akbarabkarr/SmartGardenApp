@@ -216,7 +216,7 @@
 
     <!-- Warning dialog -->
     <string name="warning_wet_title">Peringatan Zona Basah</string>
-    <string name="warning_wet_message">Kelembapan tanah memasuki zona basah. Pompa tetap menyala.</string>
+    <string name="warning_wet_message">Kelembapan tanah memasuki zona basah. Pompa masih menyala.</string>
     <string name="warning_flood_title">Peringatan Zona Banjir</string>
     <string name="warning_flood_message">Tanah terdeteksi banjir. Pompa dimatikan otomatis oleh sistem.</string>
     <string name="warning_close">Tutup peringatan</string>

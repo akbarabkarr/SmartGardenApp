@@ -535,8 +535,8 @@ public final class DashboardFragment extends Fragment {
     private void renderPump(DeviceSnapshot snapshot, boolean everReported) {
         ActuatorState actuators = snapshot.getActuators();
         boolean known = everReported && actuators.hasPompa();
-        // Display logic: Firebase true = OFF, Firebase false = ON.
-        boolean on = known && !actuators.isPompaOn();
+        // Mapping: Firebase true = pump ON, false = pump OFF.
+        boolean on = known && actuators.isPompaOn();
 
         int badgeBackground;
         int accent;
@@ -587,8 +587,8 @@ public final class DashboardFragment extends Fragment {
 
     private void renderAuto(DashboardUiState state) {
         boolean known = state.hasEverReported() && state.isSettingsKnown();
-        // Display mapping: relay_aktif false = Aktif/ON, true = Nonaktif/OFF.
-        boolean active = !state.isRelayActive();
+        // Mapping: relay_aktif true = Aktif/ON, false = Nonaktif/OFF.
+        boolean active = state.isRelayActive();
 
         int badgeBackground;
         int accent;

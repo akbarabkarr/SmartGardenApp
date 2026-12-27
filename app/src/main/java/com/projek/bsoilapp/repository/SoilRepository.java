@@ -244,14 +244,14 @@ public final class SoilRepository {
 
     /**
      * Forces both manual and automatic pump controls OFF during flood.
-     * pompa_manual uses false = OFF; relay_aktif is inverted so true = OFF.
+     * false = OFF for both pompa_manual and relay_aktif.
      * Only pengaturan fields are written; aktuator/pompa stays owned by the
      * ESP8266.
      */
     public Task<Void> setFloodShutdown() {
         Map<String, Object> updates = new HashMap<>(2);
         updates.put(PATH_POMPA_MANUAL, false);
-        updates.put(PATH_RELAY_AKTIF, true);
+        updates.put(PATH_RELAY_AKTIF, false);
         return deviceReference.updateChildren(updates);
     }
 

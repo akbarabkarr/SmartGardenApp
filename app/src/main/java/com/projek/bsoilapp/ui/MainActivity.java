@@ -21,6 +21,7 @@ import com.projek.bsoilapp.ui.alert.WarningAlertPlayer;
 import com.projek.bsoilapp.ui.alert.WarningDialogFragment;
 import com.projek.bsoilapp.ui.control.ControlFragment;
 import com.projek.bsoilapp.ui.dashboard.DashboardFragment;
+import com.projek.bsoilapp.util.UiFormat;
 import com.projek.bsoilapp.viewmodel.DashboardViewModel;
 
 /**
@@ -56,6 +57,20 @@ public final class MainActivity extends AppCompatActivity {
                 showWarning(condition);
             }
         });
+        viewModel.getUiState().observe(this, state -> {
+            SoilCondition condition = UiFormat.resolveCondition(state.getSnapshot());
+            if (condition != SoilCondition.BASAH && condition != SoilCondition.BANJIR) {
+                dismissActiveWarning();
+            }
+        });
+    }
+
+    private void dismissActiveWarning() {
+        WarningDialogFragment dialog = activeWarningDialog;
+        stopWarningAlert();
+        if (dialog != null) {
+            dialog.dismissAllowingStateLoss();
+        }
     }
 
     private void showWarning(SoilCondition condition) {

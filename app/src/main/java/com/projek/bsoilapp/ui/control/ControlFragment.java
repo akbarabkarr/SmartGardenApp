@@ -265,8 +265,8 @@ public final class ControlFragment extends Fragment {
         boolean known = state.hasEverReported()
                 && state.isSettingsKnown()
                 && state.isOtomatisMode();
-        // Display mapping: relay_aktif false = switch right/ON, true = left/OFF.
-        boolean active = !state.isRelayActive();
+        // Mapping: relay_aktif true = switch right/ON, false = left/OFF.
+        boolean active = state.isRelayActive();
         boolean updating = state.isSettingsUpdating();
 
         bindingSwitch = true;
@@ -314,8 +314,8 @@ public final class ControlFragment extends Fragment {
         boolean flood = isFlood(state);
         ActuatorState actuators = state.getSnapshot().getActuators();
         boolean actualKnown = state.hasEverReported() && actuators.hasPompa();
-        // Display logic: Firebase true = OFF, Firebase false = ON.
-        boolean actualOn = actualKnown && !actuators.isPompaOn();
+        // Mapping: Firebase true = pump ON, false = pump OFF.
+        boolean actualOn = actualKnown && actuators.isPompaOn();
         boolean commandKnown = state.isPompaManualKnown();
         boolean updating = state.isManualUpdating();
         boolean canControl = state.hasEverReported()
@@ -368,8 +368,8 @@ public final class ControlFragment extends Fragment {
     private void renderPump(DashboardUiState state) {
         ActuatorState actuators = state.getSnapshot().getActuators();
         boolean known = state.hasEverReported() && actuators.hasPompa();
-        // Display logic: Firebase true = OFF, Firebase false = ON.
-        boolean on = known && !actuators.isPompaOn();
+        // Mapping: Firebase true = pump ON, false = pump OFF.
+        boolean on = known && actuators.isPompaOn();
 
         int badgeBackground;
         int dotColor;
