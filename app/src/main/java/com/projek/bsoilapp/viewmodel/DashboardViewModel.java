@@ -67,7 +67,6 @@ public final class DashboardViewModel extends AndroidViewModel {
     private boolean manualWriteInFlight;
     private boolean floodShutdownInFlight;
     private long lastFloodShutdownAttemptMs;
-    private long lastAutoOffAttemptMs;
 
     private boolean loading = true;
     private boolean connectionKnown;
@@ -273,9 +272,9 @@ public final class DashboardViewModel extends AndroidViewModel {
 
     /**
      * Synchronizes pump control with the latest soil condition.
-     * In automatic mode dry soil runs the pump and wet or flooded soil stops
-     * it. {@code pengaturan/relay_aktif} is active-high: raw {@code true} =
-     * relay/automatic ON, raw {@code false} = relay/automatic OFF.
+     * In automatic mode dry and wet soil keep the pump running; only flooded
+     * soil stops it. {@code pengaturan/relay_aktif} is active-high: raw
+     * {@code true} = relay/automatic ON, raw {@code false} = OFF.
      *
      * <p>Manual mode is controlled by the user; non-flood condition changes
      * never overwrite {@code pengaturan/pompa_manual}.</p>
@@ -299,26 +298,19 @@ public final class DashboardViewModel extends AndroidViewModel {
             return;
         }
 
-        // Kering -> relay ON (true, pump ON).
-        // Basah -> relay OFF (false, pump OFF).
-        boolean rawValue = condition != SoilCondition.BASAH;
+        // Kering and Basah -> relay ON (true, pump ON), same as dry condition.
+        boolean rawValue = true;
         if (relayAktif == null || relayWriteInFlight) {
             return;
         }
         if (relayAktif == rawValue) {
             pendingPumpSyncCondition = null;
-            if (!rawValue) {
-                enforceWetPumpOff();
-            }
             return;
         }
         pendingPumpSyncCondition = null;
         Boolean previous = relayAktif;
         relayAktif = rawValue;
         relayWriteInFlight = true;
-        if (!rawValue) {
-            lastAutoOffAttemptMs = System.currentTimeMillis();
-        }
         emit();
 
         repository.setRelayActive(rawValue).addOnCompleteListener(task -> {
@@ -335,62 +327,12 @@ public final class DashboardViewModel extends AndroidViewModel {
     }
 
     /**
-     * Runs the safety shutdown that matches the current soil condition.
+     * Runs the flood safety shutdown; wet soil keeps the pump state unchanged.
      */
     private void enforceSafetyPumpOff() {
-        SoilCondition condition = UiFormat.resolveCondition(latestSnapshot);
-        if (condition == SoilCondition.BANJIR) {
+        if (UiFormat.resolveCondition(latestSnapshot) == SoilCondition.BANJIR) {
             enforceFloodPumpOff();
-        } else if (condition == SoilCondition.BASAH) {
-            enforceWetPumpOff();
         }
-    }
-
-    /**
-     * In automatic mode wet soil must stop the pump. Writes both
-     * {@code pengaturan/relay_aktif = false} and
-     * {@code pengaturan/pompa_manual = false} even while a warning dialog is
-     * visible, and retries when the device still reports the pump ON.
-     */
-    private void enforceWetPumpOff() {
-        if (repository == null
-                || relayWriteInFlight
-                || manualWriteInFlight
-                || floodShutdownInFlight
-                || !MonitoringSettings.MODE_OTOMATIS.equals(modeOperasi)
-                || UiFormat.resolveCondition(latestSnapshot) != SoilCondition.BASAH) {
-            return;
-        }
-        boolean settingsAlreadyOff = Boolean.FALSE.equals(pompaManual)
-                && Boolean.FALSE.equals(relayAktif);
-        if (settingsAlreadyOff && isPumpReportedOff()) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        if (Boolean.FALSE.equals(relayAktif)
-                && now - lastAutoOffAttemptMs < FLOOD_SHUTDOWN_RETRY_MS) {
-            return;
-        }
-        lastAutoOffAttemptMs = now;
-        floodShutdownInFlight = true;
-        Boolean previousManual = pompaManual;
-        Boolean previousRelay = relayAktif;
-        pompaManual = false;
-        relayAktif = false;
-        emit();
-
-        repository.setFloodShutdown().addOnCompleteListener(task -> {
-            floodShutdownInFlight = false;
-            if (!task.isSuccessful()) {
-                pompaManual = previousManual;
-                relayAktif = previousRelay;
-                messages.setValue(new Event<>(getApplication().getString(
-                        R.string.control_save_error)));
-            }
-            enforceSafetyPumpOff();
-            applyPendingPumpSync();
-            emit();
-        });
     }
 
     /**
